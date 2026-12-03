@@ -306,7 +306,7 @@ RULES: list[tuple[str, list[tuple[str, str]]]] = [
             ("# Report an opencode Issue", "# Report a Redcode Issue"),
             ("report an opencode issue or bug.", "report a Redcode issue or bug."),
             ("<https://opencode.ai/docs/>", f"<{DOCS_RAW}/index.md>"),
-            ("anomalyco/opencode", "red-code-cli/redcodecli"),
+            ("anomalyco/opencode", "redcodecli/redcodecli"),
             ("If OpenCode works as documented,", "If Redcode works as documented,"),
             ("- opencode version: run `opencode --version`.", "- redcode version: run `redcode --version`."),
             ("`opencode run`,", "`redcode run`,"),

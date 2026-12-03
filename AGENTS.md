@@ -1,20 +1,20 @@
 # RedCode CLI — Project Rules (`AGENTS.md`)
 
-These rules apply to **every session** working on `red-code-cli/redcodecli`. Read `SESSION.md` immediately before planning or making edits.
+These rules apply to **every session** working on `redcodecli/redcodecli`. Read `SESSION.md` immediately before planning or making edits.
 
 ## 1. Environment & Build Policy
 - **NEVER build locally** on this machine (do not run `bun build`, `bun run build`, `bun install`, or compile binaries locally).
 - All compilation, bundling, ELF/QEMU ARM64 verification, and release publishing run exclusively in GitHub Actions via `.github/workflows/build-linux-arm64.yml`.
-- Push changes cleanly to `red-code-cli/redcodecli` (`main`).
+- Push changes cleanly to `redcodecli/redcodecli` (`main`).
 
 ## 2. Session Continuity (`SESSION.md`)
 - Always read `SESSION.md` at the start of every new session so existing patches, tools, commands, agents, UI changes, and user exclusions are never duplicated or broken.
-- After pushing any change, always update `SESSION.md` (both in repo root `red-code-cli/redcodecli` and `/sdcard/SESSION.md`) with the new `REDCODE_VERSION`, commit SHA, and summary.
+- After pushing any change, always update `SESSION.md` (both in repo root `redcodecli/redcodecli` and `/sdcard/SESSION.md`) with the new `REDCODE_VERSION`, commit SHA, and summary.
 
 ## 3. Versioning & GitHub Latest Releases
 - Keep `VERSION` pinned to the upstream `anomalyco/opencode` source tag (currently `2.4.3`) unless explicitly upgrading upstream.
-- Keep RedCode's release version in **`REDCODE_VERSION`** (currently `2.4.5`).
-- **Bump `REDCODE_VERSION`** (e.g. `2.4.5` -> `2.4.6`) on every feature/fix release pushed to `main` so `redcode --version` advances cleanly and GitHub Releases publishes a new tagged release marked **`Latest`** (`--latest`).
+- Keep RedCode's release version in **`REDCODE_VERSION`** (currently `2.4.7`).
+- **Bump `REDCODE_VERSION`** (e.g. `2.4.7` -> `2.4.8`) on every feature/fix release pushed to `main` so `redcode --version` advances cleanly and GitHub Releases publishes a new tagged release marked **`Latest`** (`--latest`).
 - Users update with `bash /sdcard/redcode.sh update` (which tracks `/releases/latest/download` and keeps `~/.config/redcode` / `~/.local/share/redcode` intact).
 
 ## 4. Protected Components (DO NOT BREAK OR MODIFY)

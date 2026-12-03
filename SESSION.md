@@ -1,12 +1,13 @@
 # RedCode Session State Ledger (`SESSION.md`)
 
-> Read this file before modifying `red-code-cli/redcodecli` so existing work is never duplicated, overwritten, or broken.
+> Read this file before modifying `redcodecli/redcodecli` so existing work is never duplicated, overwritten, or broken.
 
 ## Current Release State
 - **Upstream OpenCode Tag (`VERSION`)**: `2.4.3` (`anomalyco/opencode`)
-- **Current RedCode Release Version (`REDCODE_VERSION`)**: `2.4.5`
+- **Current RedCode Release Version (`REDCODE_VERSION`)**: `2.4.7`
 - **Frontier Suite Commit**: `4a0662c5e516a6a1807e37ee521d89a32e50a668`
-- **GitHub Repo**: `https://github.com/red-code-cli/redcodecli` (`main`)
+- **GitHub Repo**: `https://github.com/redcodecli/redcodecli` (`main`)
+- **npm Package**: `redcode-cli` (`2.4.7` — `npm i -g redcode-cli --foreground-scripts`, installs `v2.4.7` from `redcodecli/redcodecli`)
 - **Runner / Updater Script**: `/sdcard/redcode.sh` (tracks `releases/latest/download` into `/sdcard/Redcode/latest` and runs from `$HOME/.redcode-run/redcode`)
 - **Latest Documentation Repo**: `red-code-cli/redcode-docs`
 

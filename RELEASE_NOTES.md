@@ -22,8 +22,8 @@ Each tarball contains one executable: `opencode` (v2.4.3, ARM64).
 ## Install
 
 ```bash
-curl -fLO https://github.com/red-code-cli/redcodecli/releases/download/v2.4.3/opencode-linux-arm64.tar.gz
-curl -fLO https://github.com/red-code-cli/redcodecli/releases/download/v2.4.3/SHA256SUMS
+curl -fLO https://github.com/redcodecli/redcodecli/releases/download/v2.4.3/opencode-linux-arm64.tar.gz
+curl -fLO https://github.com/redcodecli/redcodecli/releases/download/v2.4.3/SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
 tar -xzf opencode-linux-arm64.tar.gz
 ./opencode --version

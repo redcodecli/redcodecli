@@ -22,8 +22,8 @@ Each tarball contains a single self-contained executable: `opencode` (v2.4.3).
 
 ```bash
 V=2.4.3
-curl -fLO "https://github.com/red-code-cli/redcodecli/releases/download/v${V}/opencode-linux-arm64.tar.gz"
-curl -fLO "https://github.com/red-code-cli/redcodecli/releases/download/v${V}/SHA256SUMS"
+curl -fLO "https://github.com/redcodecli/redcodecli/releases/download/v${V}/opencode-linux-arm64.tar.gz"
+curl -fLO "https://github.com/redcodecli/redcodecli/releases/download/v${V}/SHA256SUMS"
 sha256sum -c SHA256SUMS --ignore-missing
 tar -xzf opencode-linux-arm64.tar.gz -C "$HOME/.local/bin"
 chmod +x "$HOME/.local/bin/opencode"
@@ -34,7 +34,7 @@ For Alpine / musl:
 
 ```bash
 apk add --no-cache libstdc++
-curl -fLO "https://github.com/red-code-cli/redcodecli/releases/download/v2.4.3/opencode-linux-arm64-musl.tar.gz"
+curl -fLO "https://github.com/redcodecli/redcodecli/releases/download/v2.4.3/opencode-linux-arm64-musl.tar.gz"
 tar -xzf opencode-linux-arm64-musl.tar.gz -C "$HOME/.local/bin"
 ```
 
