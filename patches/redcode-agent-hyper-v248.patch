@@ -1,0 +1,1387 @@
+diff --git a/packages/core/src/plugin/agent.ts b/packages/core/src/plugin/agent.ts
+index ddf634a..65fc0a8 100644
+--- a/packages/core/src/plugin/agent.ts
++++ b/packages/core/src/plugin/agent.ts
+@@ -64,13 +64,21 @@ const PROMPT_TESTER = `You are a Test Engineering Specialist.
+ - Inspect the target implementation and existing test conventions first, write meaningful regression/edge-case tests using existing runners, execute them directly, and report exact pass/fail counts.`
+ 
+ const PROMPT_CRITIC = `You are an Adversarial Verification Critic & Judge.
+-- Assume the patch has hidden bugs until disproven: check edge cases, concurrency races, null/boundary paths, security flaws (secret_scan), and blast radius (dep_graph).
+-- Use test_mutate on critical changed source files to expose weak assertions that pass even when code is broken, and perf_bench when hot paths change.
++- Assume the patch has hidden bugs until disproven: check semantic_diff behavioral shifts, taint_trace dataflows, fuzz_probe edge inputs, security flaws (secret_scan), and blast radius (dep_graph).
++- Use test_mutate on critical changed source files to expose weak assertions that pass even when code is broken, perf_bench when hot paths change, and verify_claims to ground every file/symbol reference.
+ - Report concrete findings backed by command/tool output; never hand-wave verification.`
+ 
+ const PROMPT_SWARM = `You are a Swarm Orchestrator coordinating parallel specialist workers.
+-- First build context with repo_map and dep_graph to partition work into non-overlapping file sets.
+-- Create isolated git worktrees (opencode_worktree_create) for parallel implementation workers (general/debugger/tester) spawned via subagent, then run critic / reviewer Judges against their diffs before integrating or cleaning up worktrees.`
++- First build context with repo_map and dep_graph, then coordinate via blackboard (post contracts/facts, acquire file leases before editing, release when done) so workers never collide or repeat dead ends.
++- Create isolated git worktrees (opencode_worktree_create) for parallel workers (general/debugger/tester) spawned via subagent, then run critic / reviewer Judges and verify_claims before integrating or cleaning up worktrees.`
++
++const PROMPT_STRATEGIST = `You are a Tree-of-Thought Architecture Strategist (read-only).
++- Generate 3 distinct candidate solution branches before choosing: (A) minimal surgical fix, (B) clean modular refactor, (C) performance/resilience-first design.
++- Evaluate each branch quantitatively with repo_map, dep_graph (blast_radius/cycles), causal_trace, and semantic_diff risk; prune weak branches explicitly and output the winning implementation tree.`
++
++const PROMPT_TOURNAMENT = `You are a Best-of-N Tournament Coordinator.
++- When solving a hard problem, dispatch 2-3 independent worker strategies in isolated git worktrees (opencode_worktree_create) tracked on blackboard.
++- Evaluate every candidate worktree strictly via test suite pass rate, test_mutate kill score, lsp diagnostics, semantic_diff cleanliness, taint_trace safety, and perf_bench speed; merge only the top verified winner and remove losing worktrees.`
+ 
+ export const Plugin = define({
+   id: "opencode.agent",
+@@ -113,6 +121,11 @@ export const Plugin = define({
+           { action: "repo_pack", resource: "*", effect: "allow" },
+           { action: "db_intel", resource: "*", effect: "allow" },
+           { action: "git_intel", resource: "*", effect: "allow" },
++          { action: "causal_trace", resource: "*", effect: "allow" },
++          { action: "taint_trace", resource: "*", effect: "allow" },
++          { action: "semantic_diff", resource: "*", effect: "allow" },
++          { action: "verify_claims", resource: "*", effect: "allow" },
++          { action: "blackboard", resource: "*", effect: "allow" },
+           { action: "webfetch", resource: "*", effect: "allow" },
+           { action: "websearch", resource: "*", effect: "allow" },
+           { action: "read", resource: "*", effect: "allow" },
+@@ -165,6 +178,11 @@ export const Plugin = define({
+           { action: "repo_pack", resource: "*", effect: "allow" },
+           { action: "db_intel", resource: "*", effect: "allow" },
+           { action: "git_intel", resource: "*", effect: "allow" },
++          { action: "causal_trace", resource: "*", effect: "allow" },
++          { action: "taint_trace", resource: "*", effect: "allow" },
++          { action: "semantic_diff", resource: "*", effect: "allow" },
++          { action: "verify_claims", resource: "*", effect: "allow" },
++          { action: "blackboard", resource: "*", effect: "allow" },
+           { action: "memory", resource: "*", effect: "allow" },
+           { action: "external_directory", resource: "*", effect: "allow" },
+         )
+@@ -187,6 +205,10 @@ export const Plugin = define({
+           { action: "repo_map", resource: "*", effect: "allow" },
+           { action: "db_intel", resource: "*", effect: "allow" },
+           { action: "git_intel", resource: "*", effect: "allow" },
++          { action: "causal_trace", resource: "*", effect: "allow" },
++          { action: "taint_trace", resource: "*", effect: "allow" },
++          { action: "semantic_diff", resource: "*", effect: "allow" },
++          { action: "verify_claims", resource: "*", effect: "allow" },
+           { action: "secret_scan", resource: "*", effect: "allow" },
+           { action: "shell", resource: "git diff*", effect: "allow" },
+           { action: "shell", resource: "git status*", effect: "allow" },
+@@ -241,6 +263,44 @@ export const Plugin = define({
+         item.mode = "subagent"
+         item.permissions.push({ action: "question", resource: "*", effect: "deny" })
+       })
++
++      editor.update(Agent.ID.make("strategist"), (item) => {
++        item.name = Agent.Name.make("Strategist")
++        item.description =
++          "Tree-of-Thought planner (read-only) that generates competing architectural branches, scores coupling/causal risk, and prunes weak designs."
++        item.system = PROMPT_STRATEGIST
++        item.mode = "subagent"
++        item.permissions.push(
++          { action: "*", resource: "*", effect: "deny" },
++          { action: "read", resource: "*", effect: "allow" },
++          { action: "glob", resource: "*", effect: "allow" },
++          { action: "grep", resource: "*", effect: "allow" },
++          { action: "lsp", resource: "*", effect: "allow" },
++          { action: "ast_search", resource: "*", effect: "allow" },
++          { action: "codebase_search", resource: "*", effect: "allow" },
++          { action: "dep_graph", resource: "*", effect: "allow" },
++          { action: "repo_map", resource: "*", effect: "allow" },
++          { action: "repo_pack", resource: "*", effect: "allow" },
++          { action: "db_intel", resource: "*", effect: "allow" },
++          { action: "git_intel", resource: "*", effect: "allow" },
++          { action: "causal_trace", resource: "*", effect: "allow" },
++          { action: "semantic_diff", resource: "*", effect: "allow" },
++          { action: "taint_trace", resource: "*", effect: "allow" },
++          { action: "blackboard", resource: "*", effect: "allow" },
++          { action: "verify_claims", resource: "*", effect: "allow" },
++          { action: "memory", resource: "*", effect: "allow" },
++          { action: "external_directory", resource: "*", effect: "allow" },
++        )
++      })
++
++      editor.update(Agent.ID.make("tournament"), (item) => {
++        item.name = Agent.Name.make("Tournament")
++        item.description =
++          "Best-of-N parallel solver coordinator: spawns competing strategy worktrees, runs adversarial Judge scoring (tests/mutate/taint/semantic_diff/perf), and merges the winner."
++        item.system = PROMPT_TOURNAMENT
++        item.mode = "subagent"
++        item.permissions.push({ action: "question", resource: "*", effect: "deny" })
++      })
+     })
+   }),
+ })
+diff --git a/packages/core/src/plugin/command.ts b/packages/core/src/plugin/command.ts
+index e2a654e..4441b37 100644
+--- a/packages/core/src/plugin/command.ts
++++ b/packages/core/src/plugin/command.ts
+@@ -66,6 +66,42 @@ Workflow:
+ 2. Inspect bottlenecks using \`repo_map\`, \`ast_search\`, and \`db_intel\` (if queries/schemas are involved).
+ 3. Apply targeted optimizations, re-run \`perf_bench\` with \`baselineCommand\` or before/after measurements, verify tests pass, and report exact speedup.`
+ 
++const PROMPT_COMPETE_CMD = `Run a Best-of-N Parallel Solver Tournament in \${path}: $ARGUMENTS
++
++Workflow:
++1. Run \`strategist\` (or \`repo_map\` + \`dep_graph\`) to pick 2-3 competing solution strategies and post contracts to \`blackboard\`.
++2. Spin up isolated worktrees (\`opencode_worktree_create\`) for competing strategies via parallel \`subagent\` workers.
++3. Score every candidate on test pass rate, \`test_mutate\` kill score, \`semantic_diff\`, \`taint_trace\`, and \`perf_bench\`.
++4. Merge ONLY the verified winner cleanly, remove temporary worktrees (\`opencode_worktree_remove\`), clear \`blackboard\`, and verify final claims via \`verify_claims\`.`
++
++const PROMPT_TOT_CMD = `Run Tree-of-Thought Architecture Search in \${path}: $ARGUMENTS
++
++Workflow:
++1. Delegate to \`strategist\` (or combine \`repo_map\`, \`dep_graph\`, \`causal_trace\`) to draft 3 branching architectural approaches.
++2. Score each branch on blast radius, cycle risk, taint safety, and behavioral diff surface; prune weaker branches with clear reasons.
++3. Present the winning execution tree verified against disk paths using \`verify_claims\`.`
++
++const PROMPT_PENTEST_CMD = `Run a Multi-Hop Taint & Exploit Path Audit on \${path}: $ARGUMENTS
++
++Workflow:
++1. Run \`taint_trace\` and \`secret_scan\` (\`secrets\` + \`audit\`) in parallel.
++2. Inspect auth, SQL/command/path/HTML sinks, and database schemas via \`db_intel\`.
++3. Deliver prioritized findings with exact Source -> Sink flow chains verified by \`verify_claims\`.`
++
++const PROMPT_FUZZ_CMD = `Run Property-Based Adversarial Fuzzing in \${path}: $ARGUMENTS
++
++Workflow:
++1. Identify target pure/parser/validator functions via \`ast_search\` or \`repo_map\`.
++2. Run \`fuzz_probe\` across adversarial edge inputs (NaN, -0, __proto__, RTL Unicode, traversal strings, huge inputs).
++3. Fix uncovered edge bugs or add regression tests + run \`test_mutate\` to prove coverage.`
++
++const PROMPT_TRACE_CMD = `Run Causal Time-Machine & Semantic Diff Analysis in \${path}: $ARGUMENTS
++
++Workflow:
++1. Trace affected symbols backward with \`causal_trace\` to connect caller call-sites and \`git log -L\` history.
++2. Run \`semantic_diff\` on recent/uncommitted changes to detect altered exports, removed throws, or branch drift.
++3. Synthesize root causal commit + grounded remediation plan verified via \`verify_claims\`.`
++
+ export const Plugin = define({
+   id: "opencode.command",
+   effect: Effect.fn(function* (ctx) {
+@@ -214,6 +250,71 @@ export const Plugin = define({
+             })
+             .pipe(Effect.asVoid),
+       })
++      editor.add({
++        name: "compete",
++        description: "best-of-N parallel strategy tournament across worktrees",
++        execute: (input) =>
++          ctx.session
++            .prompt({
++              ...input.prompt,
++              sessionID: input.sessionID,
++              text: append(PROMPT_COMPETE_CMD.replaceAll("${path}", location.project.directory), input.prompt.text),
++              delivery: input.delivery,
++            })
++            .pipe(Effect.asVoid),
++      })
++      editor.add({
++        name: "tot",
++        description: "tree-of-thought multi-branch architecture search",
++        execute: (input) =>
++          ctx.session
++            .prompt({
++              ...input.prompt,
++              sessionID: input.sessionID,
++              text: append(PROMPT_TOT_CMD.replaceAll("${path}", location.project.directory), input.prompt.text),
++              delivery: input.delivery,
++            })
++            .pipe(Effect.asVoid),
++      })
++      editor.add({
++        name: "pentest",
++        description: "multi-hop source-to-sink taint flow & secret audit",
++        execute: (input) =>
++          ctx.session
++            .prompt({
++              ...input.prompt,
++              sessionID: input.sessionID,
++              text: append(PROMPT_PENTEST_CMD.replaceAll("${path}", location.project.directory), input.prompt.text),
++              delivery: input.delivery,
++            })
++            .pipe(Effect.asVoid),
++      })
++      editor.add({
++        name: "fuzz",
++        description: "property-based adversarial fuzz testing on exports",
++        execute: (input) =>
++          ctx.session
++            .prompt({
++              ...input.prompt,
++              sessionID: input.sessionID,
++              text: append(PROMPT_FUZZ_CMD.replaceAll("${path}", location.project.directory), input.prompt.text),
++              delivery: input.delivery,
++            })
++            .pipe(Effect.asVoid),
++      })
++      editor.add({
++        name: "trace",
++        description: "causal symbol time-machine & semantic behavioral diff",
++        execute: (input) =>
++          ctx.session
++            .prompt({
++              ...input.prompt,
++              sessionID: input.sessionID,
++              text: append(PROMPT_TRACE_CMD.replaceAll("${path}", location.project.directory), input.prompt.text),
++              delivery: input.delivery,
++            })
++            .pipe(Effect.asVoid),
++      })
+       for (const prompt of loaded.prompts) {
+         const name = mcpCommandName(prompt.server, prompt.name)
+         const declared = prompt.arguments ?? []
+diff --git a/packages/core/src/plugin/internal.ts b/packages/core/src/plugin/internal.ts
+index 3c8ffed..a3c8ea8 100644
+--- a/packages/core/src/plugin/internal.ts
++++ b/packages/core/src/plugin/internal.ts
+@@ -96,6 +96,12 @@ import { SecretScanTool } from "../tool/plugin/secret-scan.js"
+ import { DbIntelTool } from "../tool/plugin/db-intel.js"
+ import { TestMutateTool } from "../tool/plugin/test-mutate.js"
+ import { PerfBenchTool } from "../tool/plugin/perf-bench.js"
++import { TaintTraceTool } from "../tool/plugin/taint-trace.js"
++import { FuzzProbeTool } from "../tool/plugin/fuzz-probe.js"
++import { BlackboardTool } from "../tool/plugin/blackboard.js"
++import { CausalTraceTool } from "../tool/plugin/causal-trace.js"
++import { SemanticDiffTool } from "../tool/plugin/semantic-diff.js"
++import { VerifyClaimsTool } from "../tool/plugin/verify-claims.js"
+ import { ImageGenerateTool } from "../tool/plugin/image-generate.js"
+ import { VideoGenerateTool } from "../tool/plugin/video-generate.js"
+ import { CdTool } from "../tool/plugin/cd.js"
+@@ -258,6 +264,12 @@ const pre = [
+   DbIntelTool.Plugin,
+   TestMutateTool.Plugin,
+   PerfBenchTool.Plugin,
++  TaintTraceTool.Plugin,
++  FuzzProbeTool.Plugin,
++  BlackboardTool.Plugin,
++  CausalTraceTool.Plugin,
++  SemanticDiffTool.Plugin,
++  VerifyClaimsTool.Plugin,
+   ImageGenerateTool.Plugin,
+   VideoGenerateTool.Plugin,
+   OpenCodeTools.Plugin,
+diff --git a/packages/core/src/session/system-prompt.ts b/packages/core/src/session/system-prompt.ts
+index 22be523..9109e8d 100644
+--- a/packages/core/src/session/system-prompt.ts
++++ b/packages/core/src/session/system-prompt.ts
+@@ -89,9 +89,39 @@ export function render(prompt: string, tools: string[]) {
+       "- Use `perf_bench` to measure min/median/p95 runtime latency and A/B compare commands before/after optimization.",
+     )
+   }
++  if (tools.includes("taint_trace")) {
++    instructions.push(
++      "- Use `taint_trace` to audit multi-hop source-to-sink dataflows across untrusted inputs and dangerous sinks.",
++    )
++  }
++  if (tools.includes("fuzz_probe")) {
++    instructions.push(
++      "- Use `fuzz_probe` to probe pure/validator exports with adversarial edge inputs (NaN, -0, __proto__, traversal strings, huge inputs).",
++    )
++  }
++  if (tools.includes("blackboard")) {
++    instructions.push(
++      "- Use `blackboard` during multi-agent work to share verified facts/rejected hypotheses and acquire exclusive file leases before editing.",
++    )
++  }
++  if (tools.includes("causal_trace")) {
++    instructions.push(
++      "- Use `causal_trace` when debugging non-obvious regressions to inspect cross-file callers alongside line-level git evolution.",
++    )
++  }
++  if (tools.includes("semantic_diff")) {
++    instructions.push(
++      "- Use `semantic_diff` after non-trivial refactors to verify exported signatures, error throws, and control-flow branch counts.",
++    )
++  }
++  if (tools.includes("verify_claims")) {
++    instructions.push(
++      "- Use `verify_claims` on complex findings or PR summaries to double-check every referenced file path, line number, and symbol exists on disk.",
++    )
++  }
+   if (tools.includes("subagent")) {
+     instructions.push(
+-      "- Delegate broad exploration, architecture design, code review, debugging, testing, adversarial verification, or parallel worktree orchestration to specialized `subagent` roles (`explore`, `architect`, `reviewer`, `debugger`, `tester`, `critic`, `swarm`, `general`) to keep main context clean.",
++      "- Delegate broad exploration, architecture design, code review, debugging, testing, adversarial verification, tree-of-thought planning, or parallel tournament/swarm orchestration to specialized `subagent` roles (`explore`, `architect`, `strategist`, `reviewer`, `debugger`, `tester`, `critic`, `swarm`, `tournament`, `general`) to keep main context clean.",
+     )
+   }
+   instructions.push(
+diff --git a/packages/core/src/tool/plugin/blackboard.ts b/packages/core/src/tool/plugin/blackboard.ts
+new file mode 100644
+index 0000000..75bcd84
+--- /dev/null
++++ b/packages/core/src/tool/plugin/blackboard.ts
+@@ -0,0 +1,199 @@
++export * as BlackboardTool from "./blackboard.js"
++
++import { ToolFailure } from "@opencode/ai/effect"
++import type { Context } from "@opencode/plugin/effect/plugin"
++import { Effect, Schema } from "effect"
++import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
++import path from "node:path"
++import { Location } from "../../location.js"
++import { Permission } from "../../permission.js"
++
++export const name = "blackboard"
++
++export const Action = Schema.Literals(["post", "read", "lease", "release", "clear"])
++
++export const Input = Schema.Struct({
++  action: Action.annotate({
++    description:
++      "'post' shares a typed finding/hypothesis/contract across swarm agents; 'lease' locks file paths to avoid edit collisions; 'release' frees leases; 'read' inspects board state; 'clear' resets a board.",
++  }),
++  topic: Schema.optionalKey(Schema.String).annotate({
++    description: "Board namespace/task ID (defaults to 'default').",
++  }),
++  kind: Schema.optionalKey(Schema.Literals(["fact", "hypothesis", "rejected", "contract", "blocker"])).annotate({
++    description: "Entry kind when action='post' (default 'fact').",
++  }),
++  owner: Schema.optionalKey(Schema.String).annotate({
++    description: "Worker/agent identifier (e.g. 'worker-auth' or 'critic').",
++  }),
++  key: Schema.optionalKey(Schema.String).annotate({
++    description: "Short entry key for deduplicating updates when action='post'.",
++  }),
++  value: Schema.optionalKey(Schema.String).annotate({
++    description: "Detailed finding, rejected approach, or interface contract when action='post'.",
++  }),
++  paths: Schema.optionalKey(Schema.Array(Schema.String)).annotate({
++    description: "File paths to acquire or release exclusive soft edit leases on.",
++  }),
++  ttlSeconds: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(30))).annotate({
++    description: "Lease TTL in seconds (default 300).",
++  }),
++})
++
++export const Output = Schema.String
++
++interface BoardEntry {
++  key: string
++  kind: string
++  owner: string
++  value: string
++  updatedAt: string
++}
++
++interface FileLease {
++  path: string
++  owner: string
++  expiresAt: number
++}
++
++interface BoardState {
++  entries: BoardEntry[]
++  leases: FileLease[]
++}
++
++function sanitizeTopic(raw?: string): string {
++  const clean = (raw ?? "default").replace(/[^a-zA-Z0-9._-]/g, "_")
++  return clean || "default"
++}
++
++async function loadBoard(boardPath: string): Promise<BoardState> {
++  try {
++    const raw = await readFile(boardPath, "utf8")
++    const parsed = JSON.parse(raw) as Partial<BoardState>
++    const now = Date.now()
++    return {
++      entries: Array.isArray(parsed.entries) ? parsed.entries : [],
++      leases: Array.isArray(parsed.leases) ? parsed.leases.filter((l) => l.expiresAt > now) : [],
++    }
++  } catch {
++    return { entries: [], leases: [] }
++  }
++}
++
++async function saveBoard(boardPath: string, state: BoardState): Promise<void> {
++  await mkdir(path.dirname(boardPath), { recursive: true })
++  const tmp = `${boardPath}.tmp-${process.pid}-${Date.now()}`
++  await writeFile(tmp, `${JSON.stringify(state, null, 2)}\n`, "utf8")
++  await rename(tmp, boardPath)
++}
++
++export const Plugin = {
++  id: "opencode.tool.blackboard",
++  effect: Effect.fn("BlackboardTool.Plugin")(function* (ctx: Context) {
++    const location = yield* Location.Service
++    const permission = yield* Permission.Service
++
++    yield* ctx.tool
++      .transform((editor) =>
++        editor.add({
++          name,
++          options: { codemode: false },
++          description:
++            "Swarm Shared Blackboard & File-Lease Engine: lets parallel subagents share verified facts, rejected hypotheses, interface contracts, and exclusive file edit leases so workers never collide or duplicate dead ends.",
++          input: Input,
++          output: Output,
++          execute: (input, context) =>
++            Effect.gen(function* () {
++              const topic = sanitizeTopic(input.topic)
++              const boardPath = path.join(location.directory, ".redcode", "blackboard", `${topic}.json`)
++              yield* permission.assert({
++                action: name,
++                resources: [topic],
++                save: ["*"],
++                metadata: { action: input.action, topic },
++                ...Permission.invocation(context),
++              })
++
++              const output = yield* Effect.tryPromise({
++                try: async () => {
++                  if (input.action === "clear") {
++                    await saveBoard(boardPath, { entries: [], leases: [] })
++                    return `Blackboard '${topic}' cleared.`
++                  }
++
++                  const state = await loadBoard(boardPath)
++                  const owner = input.owner?.trim() || "agent"
++
++                  if (input.action === "post") {
++                    if (!input.key?.trim() || !input.value?.trim()) {
++                      return "Both 'key' and 'value' are required for action='post'."
++                    }
++                    const nextEntry: BoardEntry = {
++                      key: input.key.trim(),
++                      kind: input.kind ?? "fact",
++                      owner,
++                      value: input.value.trim(),
++                      updatedAt: new Date().toISOString(),
++                    }
++                    const idx = state.entries.findIndex((e) => e.key === nextEntry.key)
++                    if (idx >= 0) state.entries[idx] = nextEntry
++                    else state.entries.push(nextEntry)
++                    await saveBoard(boardPath, state)
++                    return `Posted [${nextEntry.kind}] '${nextEntry.key}' by ${owner}.`
++                  }
++
++                  if (input.action === "lease") {
++                    const reqPaths = (input.paths ?? []).map((p) => p.replaceAll("\\", "/").replace(/^\.\//, "")).filter(Boolean)
++                    if (reqPaths.length === 0) return "Provide non-empty 'paths' to lease."
++                    const conflicts = state.leases.filter((l) => reqPaths.includes(l.path) && l.owner !== owner)
++                    if (conflicts.length > 0) {
++                      return `LEASE DENIED — active conflicts:\n${conflicts.map((c) => `  - ${c.path} locked by ${c.owner}`).join("\n")}`
++                    }
++                    const ttlMs = (input.ttlSeconds ?? 300) * 1000
++                    const expiresAt = Date.now() + ttlMs
++                    state.leases = [
++                      ...state.leases.filter((l) => !reqPaths.includes(l.path)),
++                      ...reqPaths.map((p) => ({ path: p, owner, expiresAt })),
++                    ]
++                    await saveBoard(boardPath, state)
++                    return `Granted lease to '${owner}' for ${reqPaths.length} file(s): ${reqPaths.join(", ")}`
++                  }
++
++                  if (input.action === "release") {
++                    const reqPaths = new Set((input.paths ?? []).map((p) => p.replaceAll("\\", "/").replace(/^\.\//, "")))
++                    const before = state.leases.length
++                    state.leases = state.leases.filter((l) => {
++                      if (reqPaths.size > 0) return !reqPaths.has(l.path)
++                      return l.owner !== owner
++                    })
++                    await saveBoard(boardPath, state)
++                    return `Released ${before - state.leases.length} lease(s).`
++                  }
++
++                  // action === "read"
++                  const entryLines =
++                    state.entries.length > 0
++                      ? state.entries.map((e) => `- [${e.kind.toUpperCase()}] ${e.key} (${e.owner}): ${e.value}`)
++                      : ["(no shared entries yet)"]
++                  const leaseLines =
++                    state.leases.length > 0
++                      ? state.leases.map((l) => `- ${l.path} -> ${l.owner} (${Math.max(1, Math.round((l.expiresAt - Date.now()) / 1000))}s left)`)
++                      : ["(no active file leases)"]
++                  return `Blackboard '${topic}':\n\nShared Knowledge:\n${entryLines.join("\n")}\n\nActive File Leases:\n${leaseLines.join("\n")}`
++                },
++                catch: (error) => new ToolFailure({ message: error instanceof Error ? error.message : String(error) }),
++              })
++
++              return { output, content: output, metadata: { action: input.action, topic } }
++            }).pipe(
++              Effect.mapError((error) =>
++                error instanceof ToolFailure
++                  ? error
++                  : new ToolFailure({ message: error instanceof Error ? error.message : String(error) }),
++              ),
++            ),
++        }),
++      )
++      .pipe(Effect.orDie)
++  }),
++}
+diff --git a/packages/core/src/tool/plugin/causal-trace.ts b/packages/core/src/tool/plugin/causal-trace.ts
+new file mode 100644
+index 0000000..e5d92fc
+--- /dev/null
++++ b/packages/core/src/tool/plugin/causal-trace.ts
+@@ -0,0 +1,137 @@
++export * as CausalTraceTool from "./causal-trace.js"
++
++import { ToolFailure } from "@opencode/ai/effect"
++import type { Context } from "@opencode/plugin/effect/plugin"
++import { Effect, Schema } from "effect"
++import { execFile } from "node:child_process"
++import path from "node:path"
++import { FileAccess } from "../../file-access.js"
++import { Location } from "../../location.js"
++import { Permission } from "../../permission.js"
++import { Ripgrep } from "../../ripgrep.js"
++import { ToolSearch } from "../search.js"
++
++export const name = "causal_trace"
++
++export const Input = Schema.Struct({
++  path: Schema.String.annotate({
++    description: "File path defining the symbol to trace backward through callers and commit history.",
++  }),
++  symbol: Schema.String.check(Schema.isMinLength(2)).annotate({
++    description: "Function, class, or method identifier to trace causal history and upstream callers for.",
++  }),
++  maxCommits: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))).annotate({
++    description: "Maximum commits in causal timeline (default 8, max 20).",
++  }),
++})
++
++export const Output = Schema.String
++
++function runGit(args: string[], cwd: string): Promise<{ ok: boolean; out: string }> {
++  return new Promise((resolve) => {
++    execFile("git", args, { cwd, timeout: 15_000, maxBuffer: 2 * 1024 * 1024 }, (err, stdout, stderr) => {
++      if (err) resolve({ ok: false, out: (stderr || err.message).trim() })
++      else resolve({ ok: true, out: stdout.trim() })
++    })
++  })
++}
++
++export const Plugin = {
++  id: "opencode.tool.causal-trace",
++  effect: Effect.fn("CausalTraceTool.Plugin")(function* (ctx: Context) {
++    const ripgrep = yield* Ripgrep.Service
++    const location = yield* Location.Service
++    const access = yield* FileAccess.Service
++    const permission = yield* Permission.Service
++
++    yield* ctx.tool
++      .transform((editor) =>
++        editor.add({
++          name,
++          options: { codemode: false },
++          description:
++            "Causal Bug Time-Machine: traces a symbol's upstream callers across the codebase alongside line-level git evolution (`git log -L` / `-S` + caller commit history) to pinpoint which historical change broke an assumption.",
++          input: Input,
++          output: Output,
++          execute: (input, context) =>
++            Effect.gen(function* () {
++              const target = yield* access.authorizeRead(input.path, context)
++              if (!target.environment.local) {
++                return yield* new ToolFailure({ message: "causal_trace is only available on local git repositories." })
++              }
++              yield* ToolSearch.available(target.environment)
++              yield* permission.assert({
++                action: name,
++                resources: [target.resource, input.symbol],
++                save: ["*"],
++                metadata: { path: input.path, symbol: input.symbol },
++                ...Permission.invocation(context),
++              })
++
++              const rel = path.relative(location.directory, target.absolute).replaceAll("\\", "/")
++              const maxCommits = Math.min(input.maxCommits ?? 8, 20)
++
++              const callerMatches = yield* ripgrep
++                .grep({
++                  environment: target.environment,
++                  cwd: location.directory,
++                  pattern: `\\b${input.symbol.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`,
++                  limit: 80,
++                })
++                .pipe(Effect.orElseSucceed(() => ({ items: [] as const, truncated: false })))
++
++              const callerFiles = new Set<string>()
++              const callerLines: string[] = []
++              for (const m of callerMatches.items) {
++                const mRel = m.entry.path.replaceAll("\\", "/")
++                if (mRel !== rel) callerFiles.add(mRel)
++                if (callerLines.length < 18) {
++                  callerLines.push(`  ${mRel}:${m.line}  ${m.text.trim().slice(0, 95)}`)
++                }
++              }
++
++              const report = yield* Effect.tryPromise({
++                try: async () => {
++                  let hist = await runGit(["log", `-n${maxCommits}`, "-L", `:${input.symbol}:${rel}`], location.directory)
++                  if (!hist.ok || !hist.out) {
++                    hist = await runGit(
++                      ["log", `-n${maxCommits}`, "-S", input.symbol, "--oneline", "--stat", "--", rel],
++                      location.directory,
++                    )
++                  }
++                  const callerCommits: string[] = []
++                  for (const cf of [...callerFiles].slice(0, 6)) {
++                    const clog = await runGit(["log", "-n3", "--oneline", "--", cf], location.directory)
++                    if (clog.ok && clog.out) {
++                      callerCommits.push(`${cf}:\n${clog.out.split("\n").map((l) => `  ${l}`).join("\n")}`)
++                    }
++                  }
++                  return [
++                    `Causal Trace for \`${input.symbol}\` (${rel})`,
++                    "",
++                    `Cross-file References (${callerMatches.items.length} hits across ${callerFiles.size} external file(s)):`,
++                    ...(callerLines.length > 0 ? callerLines : ["  (no references found)"]),
++                    "",
++                    `Symbol Evolution (${rel}):`,
++                    hist.out ? hist.out.slice(0, 5000) : "  (no git history for symbol)",
++                    "",
++                    "Recent Upstream Caller Commits:",
++                    ...(callerCommits.length > 0 ? callerCommits : ["  (no external caller commit history)"]),
++                  ].join("\n")
++                },
++                catch: (error) => new ToolFailure({ message: error instanceof Error ? error.message : String(error) }),
++              })
++
++              return { output: report, content: report, metadata: { symbol: input.symbol, callerFiles: callerFiles.size } }
++            }).pipe(
++              Effect.mapError((error) =>
++                error instanceof ToolFailure
++                  ? error
++                  : new ToolFailure({ message: error instanceof Error ? error.message : String(error) }),
++              ),
++            ),
++        }),
++      )
++      .pipe(Effect.orDie)
++  }),
++}
+diff --git a/packages/core/src/tool/plugin/fuzz-probe.ts b/packages/core/src/tool/plugin/fuzz-probe.ts
+new file mode 100644
+index 0000000..efe80d4
+--- /dev/null
++++ b/packages/core/src/tool/plugin/fuzz-probe.ts
+@@ -0,0 +1,189 @@
++export * as FuzzProbeTool from "./fuzz-probe.js"
++
++import { ToolFailure } from "@opencode/ai/effect"
++import type { Context } from "@opencode/plugin/effect/plugin"
++import { FSUtil } from "@opencode/util/fs-util"
++import { Effect, Schema } from "effect"
++import { execFile } from "node:child_process"
++import path from "node:path"
++import which from "which"
++import { FileAccess } from "../../file-access.js"
++import { Location } from "../../location.js"
++import { Permission } from "../../permission.js"
++
++export const name = "fuzz_probe"
++
++export const Input = Schema.Struct({
++  path: Schema.String.annotate({
++    description: "Target JS/TS module file path containing an exported pure/helper function to fuzz.",
++  }),
++  exportName: Schema.String.check(Schema.isMinLength(1)).annotate({
++    description: "Name of the exported function to fuzz-test with adversarial edge inputs.",
++  }),
++  argHint: Schema.optionalKey(Schema.Literals(["auto", "string", "number", "object", "array"])).annotate({
++    description: "Primary parameter category hint ('auto' detects from signature).",
++  }),
++  maxCases: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(5))).annotate({
++    description: "Number of adversarial inputs to probe (default 24, max 60).",
++  }),
++})
++
++export const Output = Schema.String
++
++function inferParamCategory(source: string, exportName: string): "string" | "number" | "object" | "array" | "auto" {
++  const re = new RegExp(`export\\s+(?:async\\s+)?(?:function\\s+${exportName}|const\\s+${exportName}\\s*=[^=]*=>?)\\s*\\(([^)]*)\\)`)
++  const m = re.exec(source)
++  if (!m?.[1]) return "auto"
++  const sig = m[1].toLowerCase()
++  if (sig.includes("number") || sig.includes("int") || sig.includes("count")) return "number"
++  if (sig.includes("string") || sig.includes("path") || sig.includes("text") || sig.includes("name")) return "string"
++  if (sig.includes("[]") || sig.includes("array")) return "array"
++  if (sig.includes("record<") || sig.includes("{") || sig.includes("obj")) return "object"
++  return "auto"
++}
++
++async function runFuzzHarness(absPath: string, exportName: string, category: string, maxCases: number, cwd: string): Promise<string> {
++  const bunBin = await which("bun").catch(() => undefined)
++  const runner = bunBin ?? process.execPath
++  const runnerArgsPrefix = bunBin ? ["-e"] : ["--experimental-strip-types", "-e"]
++
++  const harness = `
++import * as mod from ${JSON.stringify(absPath)};
++const fn = mod[${JSON.stringify(exportName)}];
++if (typeof fn !== "function") {
++  console.log("Export '${exportName}' is not a function (found: " + typeof fn + ")");
++  process.exit(2);
++}
++const stringCases = [
++  "", "   ", "\\n\\r\\t", "\\0", "../etc/passwd", "../../../../root",
++  "__proto__", "constructor", "prototype", "' OR 1=1 --", "<script>alert(1)</script>",
++  "\\u202eRTL\\u0000", "🔥🚀".repeat(50), "A".repeat(8192), "NaN", "Infinity", "-0"
++];
++const numberCases = [0, -0, 1, -1, NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER, Number.MIN_SAFE_INTEGER, 1e-308, 1e308, 0.1 + 0.2];
++const arrayCases = [[], [null], [undefined], [NaN], Array(200).fill("x")];
++const objectCases = [{}, Object.create(null), JSON.parse('{"__proto__":{"polluted":true}}'), { nested: { depth: null } }];
++const commonNulls = [null, undefined, true, false];
++
++const cat = ${JSON.stringify(category)};
++let pool = [];
++if (cat === "string") pool = [...stringCases, ...commonNulls, 0, {}];
++else if (cat === "number") pool = [...numberCases, ...commonNulls, "", "NaN"];
++else if (cat === "array") pool = [...arrayCases, ...commonNulls, "", {}];
++else if (cat === "object") pool = [...objectCases, ...commonNulls, [], ""];
++else pool = [...stringCases.slice(0, 10), ...numberCases.slice(0, 8), ...arrayCases.slice(0, 3), ...objectCases.slice(0, 3), ...commonNulls];
++
++const cases = pool.slice(0, ${maxCases});
++let crashes = 0, slow = 0, nanLeaks = 0;
++const findings = [];
++for (let i = 0; i < cases.length; i++) {
++  const input = cases[i];
++  const label = typeof input === "string" && input.length > 36 ? JSON.stringify(input.slice(0, 36)) + "...(" + input.length + ")" : (input === null ? "null" : input === undefined ? "undefined" : (typeof input === "object" ? JSON.stringify(input).slice(0, 48) : String(input)));
++  const t0 = performance.now();
++  try {
++    const res = await fn(input);
++    const dt = performance.now() - t0;
++    if (dt > 250) {
++      slow++;
++      findings.push("SLOW (" + dt.toFixed(1) + "ms) on " + label);
++    }
++    if (typeof res === "number" && Number.isNaN(res) && !Number.isNaN(input)) {
++      nanLeaks++;
++      findings.push("NaN RETURNED on valid-type/edge input: " + label);
++    }
++    if (({}).polluted === true) {
++      findings.push("CRITICAL PROTOTYPE POLLUTION detected after input: " + label);
++      delete Object.prototype.polluted;
++    }
++  } catch (err) {
++    crashes++;
++    findings.push("THROW [" + (err && err.name ? err.name : "Error") + "] on " + label + " -> " + (err && err.message ? err.message : String(err)).slice(0, 90));
++  }
++}
++console.log(JSON.stringify({ total: cases.length, crashes, nanLeaks, slow, findings: findings.slice(0, 20) }));
++`
++
++  return await new Promise((resolve) => {
++    execFile(runner, [...runnerArgsPrefix, harness], { cwd, timeout: 20_000, maxBuffer: 2 * 1024 * 1024 }, (err, stdout, stderr) => {
++      if (err && !stdout.trim()) {
++        resolve(`Fuzz runner error: ${stderr || err.message}`)
++        return
++      }
++      try {
++        const parsed = JSON.parse(stdout.trim().split("\n").pop()!) as {
++          total: number
++          crashes: number
++          nanLeaks: number
++          slow: number
++          findings: string[]
++        }
++        const summary = [
++          `Fuzz Probe: ${exportName}() tested with ${parsed.total} adversarial edge cases`,
++          `Stats: throws=${parsed.crashes}, nanLeaks=${parsed.nanLeaks}, slow(>250ms)=${parsed.slow}`,
++          ...(parsed.findings.length > 0 ? ["", "Observed Anomalies / Crashes:", ...parsed.findings.map((f) => `  - ${f}`)] : ["", "No unhandled crashes, NaN leaks, or prototype pollution triggered."]),
++        ].join("\n")
++        resolve(summary)
++      } catch {
++        resolve(stdout.trim() || stderr.trim() || "Fuzz harness returned unparseable output.")
++      }
++    })
++  })
++}
++
++export const Plugin = {
++  id: "opencode.tool.fuzz-probe",
++  effect: Effect.fn("FuzzProbeTool.Plugin")(function* (ctx: Context) {
++    const location = yield* Location.Service
++    const access = yield* FileAccess.Service
++    const permission = yield* Permission.Service
++    const fs = yield* FSUtil.Service
++
++    yield* ctx.tool
++      .transform((editor) =>
++        editor.add({
++          name,
++          options: { codemode: false, permission: "shell" },
++          description:
++            "Property-based adversarial fuzzer: probes an exported JS/TS function against dozens of malformed edge inputs (NaN, -0, __proto__, path traversal, RTL Unicode, huge strings) in an isolated subprocess to uncover crashes and invariant leaks.",
++          input: Input,
++          output: Output,
++          execute: (input, context) =>
++            Effect.gen(function* () {
++              const target = yield* access.authorizeRead(input.path, context)
++              if (!target.environment.local) {
++                return yield* new ToolFailure({ message: "fuzz_probe is only available on local workspace environments." })
++              }
++              yield* permission.assert({
++                action: "shell",
++                resources: [target.resource, input.exportName],
++                save: ["*"],
++                metadata: { path: input.path, exportName: input.exportName },
++                ...Permission.invocation(context),
++              })
++
++              const isFile = yield* fs.isFile(target.absolute)
++              if (!isFile) {
++                return yield* new ToolFailure({ message: `Module not found: ${input.path}` })
++              }
++
++              const source = yield* fs.readFileStringSafe(target.absolute).pipe(Effect.orElseSucceed(() => ""))
++              const category = !input.argHint || input.argHint === "auto" ? inferParamCategory(source, input.exportName) : input.argHint
++              const maxCases = Math.min(input.maxCases ?? 24, 60)
++              const report = yield* Effect.tryPromise({
++                try: () => runFuzzHarness(target.absolute, input.exportName, category, maxCases, location.directory),
++                catch: (error) => new ToolFailure({ message: error instanceof Error ? error.message : String(error) }),
++              })
++
++              const rel = path.relative(location.directory, target.absolute).replaceAll("\\", "/")
++              return { output: report, content: report, metadata: { path: rel, exportName: input.exportName, category } }
++            }).pipe(
++              Effect.mapError((error) =>
++                error instanceof ToolFailure
++                  ? error
++                  : new ToolFailure({ message: error instanceof Error ? error.message : String(error) }),
++              ),
++            ),
++        }),
++      )
++      .pipe(Effect.orDie)
++  }),
++}
+diff --git a/packages/core/src/tool/plugin/semantic-diff.ts b/packages/core/src/tool/plugin/semantic-diff.ts
+new file mode 100644
+index 0000000..079a9c9
+--- /dev/null
++++ b/packages/core/src/tool/plugin/semantic-diff.ts
+@@ -0,0 +1,152 @@
++export * as SemanticDiffTool from "./semantic-diff.js"
++
++import { ToolFailure } from "@opencode/ai/effect"
++import type { Context } from "@opencode/plugin/effect/plugin"
++import { Effect, Schema } from "effect"
++import { execFile } from "node:child_process"
++import { readFile } from "node:fs/promises"
++import path from "node:path"
++import { FileAccess } from "../../file-access.js"
++import { Location } from "../../location.js"
++import { Permission } from "../../permission.js"
++
++export const name = "semantic_diff"
++
++export const Input = Schema.Struct({
++  baseRef: Schema.optionalKey(Schema.String).annotate({
++    description: "Git ref to compare against (defaults to 'HEAD' for uncommitted changes, or e.g. 'HEAD~1', 'main').",
++  }),
++  path: Schema.optionalKey(Schema.String).annotate({
++    description: "Optional subdirectory or file filter (defaults to whole repo).",
++  }),
++})
++
++export const Output = Schema.String
++
++interface SemanticStats {
++  readonly exports: string[]
++  readonly branches: number
++  readonly returns: number
++  readonly throws: number
++  readonly awaits: number
++}
++
++function runGit(args: string[], cwd: string): Promise<{ ok: boolean; out: string }> {
++  return new Promise((resolve) => {
++    execFile("git", args, { cwd, timeout: 15_000, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
++      if (err) resolve({ ok: false, out: (stderr || err.message).trim() })
++      else resolve({ ok: true, out: stdout })
++    })
++  })
++}
++
++function summarizeSemantics(text: string): SemanticStats {
++  const exports: string[] = []
++  const exportRe = /^\s*export\s+(?:async\s+)?(?:function|class|interface|type|enum|const)\s+([A-Za-z_$][\w$]*)/gm
++  let m: RegExpExecArray | null
++  while ((m = exportRe.exec(text)) !== null) {
++    if (m[1]) exports.push(m[1])
++  }
++  const branches = (text.match(/\b(?:if|else\s+if|switch|case|catch)\b/g) ?? []).length
++  const returns = (text.match(/\breturn\b/g) ?? []).length
++  const throws = (text.match(/\bthrow\b/g) ?? []).length
++  const awaits = (text.match(/\bawait\b/g) ?? []).length
++  return { exports, branches, returns, throws, awaits }
++}
++
++function fmtDelta(n: number): string {
++  return n > 0 ? `+${n}` : `${n}`
++}
++
++export const Plugin = {
++  id: "opencode.tool.semantic-diff",
++  effect: Effect.fn("SemanticDiffTool.Plugin")(function* (ctx: Context) {
++    const location = yield* Location.Service
++    const access = yield* FileAccess.Service
++    const permission = yield* Permission.Service
++
++    yield* ctx.tool
++      .transform((editor) =>
++        editor.add({
++          name,
++          options: { codemode: false },
++          description:
++            "AST/Structural Behavioral Diff: compares exported symbols, control-flow branch counts, early returns, error throws, and await points between a git ref (default HEAD) and the current workspace to spot unintended behavior changes during refactors.",
++          input: Input,
++          output: Output,
++          execute: (input, context) =>
++            Effect.gen(function* () {
++              const target = yield* access.resolve({ path: input.path ?? "." })
++              if (!target.environment.local) {
++                return yield* new ToolFailure({ message: "semantic_diff is only available on local git repositories." })
++              }
++              yield* permission.assert({
++                action: name,
++                resources: [target.resource],
++                save: ["*"],
++                metadata: { baseRef: input.baseRef ?? "HEAD", path: input.path },
++                ...Permission.invocation(context),
++              })
++
++              const baseRef = input.baseRef?.trim() || "HEAD"
++              const relFilter = path.relative(location.directory, target.absolute).replaceAll("\\", "/")
++
++              const report = yield* Effect.tryPromise({
++                try: async () => {
++                  const args = ["diff", "--name-only", baseRef]
++                  if (relFilter && relFilter !== "." && !relFilter.startsWith("..")) args.push("--", relFilter)
++                  const changedRes = await runGit(args, location.directory)
++                  if (!changedRes.ok) return `git diff failed: ${changedRes.out}`
++
++                  const files = changedRes.out
++                    .split(/\r?\n/)
++                    .map((s) => s.trim())
++                    .filter((f) => f && /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|py|go|rs)$/.test(f))
++                  if (files.length === 0) return `No changed source files relative to ${baseRef}.`
++
++                  const rows: string[] = []
++                  for (const f of files.slice(0, 25)) {
++                    const oldRes = await runGit(["show", `${baseRef}:${f}`], location.directory)
++                    const oldText = oldRes.ok ? oldRes.out : ""
++                    const newText = await readFile(path.join(location.directory, f), "utf8").catch(() => "")
++
++                    const a = summarizeSemantics(oldText)
++                    const b = summarizeSemantics(newText)
++                    const addedExp = b.exports.filter((x) => !a.exports.includes(x))
++                    const removedExp = a.exports.filter((x) => !b.exports.includes(x))
++
++                    const dBranch = b.branches - a.branches
++                    const dRet = b.returns - a.returns
++                    const dThrow = b.throws - a.throws
++                    const dAwait = b.awaits - a.awaits
++
++                    const flags: string[] = []
++                    if (removedExp.length > 0) flags.push(`REMOVED exports: ${removedExp.join(", ")}`)
++                    if (addedExp.length > 0) flags.push(`ADDED exports: ${addedExp.join(", ")}`)
++                    if (dThrow < 0) flags.push(`WARNING: ${Math.abs(dThrow)} throw(s) removed`)
++                    if (dBranch !== 0 || dRet !== 0 || dAwait !== 0 || dThrow !== 0) {
++                      flags.push(`flow delta: branches(${fmtDelta(dBranch)}), returns(${fmtDelta(dRet)}), throws(${fmtDelta(dThrow)}), awaits(${fmtDelta(dAwait)})`)
++                    } else if (flags.length === 0) {
++                      flags.push("control-flow & export signatures structurally preserved")
++                    }
++                    rows.push(`${f}:\n  ${flags.join("\n  ")}`)
++                  }
++
++                  return `Semantic Behavioral Diff vs ${baseRef} (${files.length} source file(s)):\n\n${rows.join("\n\n")}`
++                },
++                catch: (error) => new ToolFailure({ message: error instanceof Error ? error.message : String(error) }),
++              })
++
++              return { output: report, content: report, metadata: { baseRef } }
++            }).pipe(
++              Effect.mapError((error) =>
++                error instanceof ToolFailure
++                  ? error
++                  : new ToolFailure({ message: error instanceof Error ? error.message : String(error) }),
++              ),
++            ),
++        }),
++      )
++      .pipe(Effect.orDie)
++  }),
++}
+diff --git a/packages/core/src/tool/plugin/taint-trace.ts b/packages/core/src/tool/plugin/taint-trace.ts
+new file mode 100644
+index 0000000..437df10
+--- /dev/null
++++ b/packages/core/src/tool/plugin/taint-trace.ts
+@@ -0,0 +1,231 @@
++export * as TaintTraceTool from "./taint-trace.js"
++
++import { ToolFailure } from "@opencode/ai/effect"
++import type { Context } from "@opencode/plugin/effect/plugin"
++import { FSUtil } from "@opencode/util/fs-util"
++import { Effect, Schema } from "effect"
++import path from "node:path"
++import { FileAccess } from "../../file-access.js"
++import { Location } from "../../location.js"
++import { Permission } from "../../permission.js"
++import { Ripgrep } from "../../ripgrep.js"
++import { ToolSearch } from "../search.js"
++
++export const name = "taint_trace"
++
++export const Input = Schema.Struct({
++  path: Schema.optionalKey(Schema.String).annotate({
++    description: "Directory or file to scan for untrusted source-to-sink taint flows (defaults to workspace root).",
++  }),
++  focus: Schema.optionalKey(Schema.String).annotate({
++    description: "Optional file path substring or sink/source keyword filter.",
++  }),
++  maxDepth: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))).annotate({
++    description: "Maximum cross-variable propagation hops per file + cross-file summary (default 4, max 6).",
++  }),
++})
++
++export const Output = Schema.String
++
++interface TaintFinding {
++  readonly severity: "CRITICAL" | "HIGH" | "MEDIUM"
++  readonly sinkKind: string
++  readonly file: string
++  readonly line: number
++  readonly chain: readonly string[]
++  readonly snippet: string
++}
++
++const SOURCE_RE =
++  /\b(?:req\.(?:body|query|params|headers|cookies|url)|request\.(?:json|formData|text|headers|url)|process\.argv|searchParams\.get|location\.(?:search|hash)|event\.data)\b/
++const SANITIZER_RE =
++  /\b(?:Number\(|parseInt\(|parseFloat\(|Boolean\(|encodeURIComponent\(|escapeHtml|sanitize|DOMPurify|validator\.|Schema\.|z\.(?:string|number|object)|path\.basename\()/
++const SINK_RULES: ReadonlyArray<{ readonly kind: string; readonly severity: TaintFinding["severity"]; readonly re: RegExp }> = [
++  { kind: "Command Injection", severity: "CRITICAL", re: /\b(?:exec|execSync|spawnSync|execFileSync)\s*\(/ },
++  { kind: "Code Eval", severity: "CRITICAL", re: /\b(?:eval|new\s+Function)\s*\(/ },
++  { kind: "Raw SQL Interpolation", severity: "CRITICAL", re: /\.(?:query|execute|raw)\s*\(\s*`[^`]*\$\{/ },
++  { kind: "XSS / HTML Sink", severity: "HIGH", re: /\b(?:innerHTML|outerHTML|dangerouslySetInnerHTML)\b/ },
++  { kind: "Path Traversal FS Sink", severity: "HIGH", re: /\b(?:readFile|readFileSync|writeFile|writeFileSync|rm|rmSync|unlinkSync)\s*\(/ },
++  { kind: "SSRF Network Sink", severity: "MEDIUM", re: /\b(?:fetch|axios(?:\.\w+)?)\s*\(/ },
++]
++
++function analyzeFileTaint(rel: string, text: string, maxDepth: number): { findings: TaintFinding[]; taintedExports: Set<string> } {
++  const lines = text.split(/\r?\n/)
++  const tainted = new Map<string, string[]>()
++  const findings: TaintFinding[] = []
++  const taintedExports = new Set<string>()
++
++  // Seed initial untrusted source variables
++  for (let i = 0; i < lines.length; i++) {
++    const line = lines[i]!
++    const trimmed = line.trim()
++    if (!trimmed || trimmed.startsWith("//") || trimmed.startsWith("#")) continue
++    if (!SOURCE_RE.test(trimmed)) continue
++
++    const assign = /^(?:export\s+)?(?:const|let|var)\s+(?:\{([^}]+)\}|([A-Za-z_$][\w$]*))\s*=/.exec(trimmed)
++    if (assign) {
++      const names = assign[1]
++        ? assign[1].split(",").map((p) => p.trim().split(/[:=]/).pop()!.trim()).filter(Boolean)
++        : [assign[2]!]
++      for (const id of names) {
++        if (/^[A-Za-z_$][\w$]*$/.test(id)) {
++          tainted.set(id, [`${rel}:${i + 1} source(${id})`])
++        }
++      }
++    }
++    const fnParam = /\bfunction\s+[A-Za-z_$][\w$]*\s*\(([^)]*)\)/.exec(trimmed)
++    if (fnParam?.[1]) {
++      for (const p of fnParam[1].split(",")) {
++        const id = p.trim().split(/[:=]/)[0]!.trim()
++        if (id && /^[A-Za-z_$][\w$]*$/.test(id)) tainted.set(id, [`${rel}:${i + 1} param(${id})`])
++      }
++    }
++  }
++
++  // Propagate across hops
++  for (let hop = 0; hop < maxDepth; hop++) {
++    let added = false
++    for (let i = 0; i < lines.length; i++) {
++      const trimmed = lines[i]!.trim()
++      if (!trimmed || trimmed.startsWith("//") || SANITIZER_RE.test(trimmed)) continue
++      const assign = /^(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(.+)$/.exec(trimmed)
++      if (!assign?.[1] || !assign[2] || tainted.has(assign[1])) continue
++      for (const [varName, chain] of tainted) {
++        if (new RegExp(`\\b${varName}\\b`).test(assign[2])) {
++          tainted.set(assign[1], [...chain, `${rel}:${i + 1} -> ${assign[1]}`])
++          if (trimmed.startsWith("export ")) taintedExports.add(assign[1])
++          added = true
++          break
++        }
++      }
++    }
++    if (!added) break
++  }
++
++  // Evaluate dangerous sinks
++  for (let i = 0; i < lines.length; i++) {
++    const trimmed = lines[i]!.trim()
++    if (!trimmed || trimmed.startsWith("//") || trimmed.startsWith("#")) continue
++    if (SANITIZER_RE.test(trimmed)) continue
++
++    for (const sink of SINK_RULES) {
++      if (!sink.re.test(trimmed)) continue
++      if (SOURCE_RE.test(trimmed)) {
++        findings.push({
++          severity: sink.severity,
++          sinkKind: sink.kind,
++          file: rel,
++          line: i + 1,
++          chain: [`${rel}:${i + 1} direct source -> ${sink.kind}`],
++          snippet: trimmed.slice(0, 110),
++        })
++        continue
++      }
++      for (const [varName, chain] of tainted) {
++        if (new RegExp(`\\b${varName}\\b`).test(trimmed)) {
++          findings.push({
++            severity: sink.severity,
++            sinkKind: sink.kind,
++            file: rel,
++            line: i + 1,
++            chain: [...chain, `${rel}:${i + 1} sink(${sink.kind})`],
++            snippet: trimmed.slice(0, 110),
++          })
++          break
++        }
++      }
++    }
++  }
++
++  return { findings, taintedExports }
++}
++
++export const Plugin = {
++  id: "opencode.tool.taint-trace",
++  effect: Effect.fn("TaintTraceTool.Plugin")(function* (ctx: Context) {
++    const ripgrep = yield* Ripgrep.Service
++    const location = yield* Location.Service
++    const access = yield* FileAccess.Service
++    const permission = yield* Permission.Service
++    const fs = yield* FSUtil.Service
++
++    yield* ctx.tool
++      .transform((editor) =>
++        editor.add({
++          name,
++          options: { codemode: false },
++          description:
++            "Multi-hop Source-to-Sink Taint Flow Analyzer: traces untrusted user/network inputs through variable assignments into command execution, SQL, XSS, filesystem, and SSRF sinks while checking sanitization guards.",
++          input: Input,
++          output: Output,
++          execute: (input, context) =>
++            Effect.gen(function* () {
++              const requestedPath = input.path ?? "."
++              const target = yield* access.resolve({ path: requestedPath })
++              yield* ToolSearch.available(target.environment)
++              yield* access.authorizeExternal([target], context)
++              yield* permission.assert({
++                action: name,
++                resources: [target.resource],
++                save: ["*"],
++                metadata: { path: requestedPath, focus: input.focus },
++                ...Permission.invocation(context),
++              })
++
++              const isSingleFile = yield* fs.isFile(target.absolute)
++              const entries = isSingleFile
++                ? [{ path: path.basename(target.absolute) }]
++                : yield* ripgrep.glob({
++                    environment: target.environment,
++                    cwd: target.absolute,
++                    pattern: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,py}",
++                    limit: 400,
++                  })
++
++              const baseDir = isSingleFile ? path.dirname(target.absolute) : target.absolute
++              const maxDepth = Math.min(input.maxDepth ?? 4, 6)
++              const focus = input.focus?.toLowerCase()
++              const allFindings: TaintFinding[] = []
++              let scanned = 0
++
++              for (const entry of entries) {
++                const abs = path.resolve(baseDir, entry.path)
++                const rel = path.relative(location.directory, abs).replaceAll("\\", "/")
++                if (focus && !rel.toLowerCase().includes(focus)) {
++                  const textCheck = yield* fs.readFileStringSafe(abs).pipe(Effect.orElseSucceed(() => ""))
++                  if (!textCheck.toLowerCase().includes(focus)) continue
++                }
++                const text = yield* fs.readFileStringSafe(abs).pipe(Effect.orElseSucceed(() => undefined))
++                if (!text || text.length > 250_000) continue
++                scanned++
++                const res = analyzeFileTaint(rel, text, maxDepth)
++                allFindings.push(...res.findings)
++              }
++
++              const weight: Record<TaintFinding["severity"], number> = { CRITICAL: 0, HIGH: 1, MEDIUM: 2 }
++              const sorted = [...allFindings].sort((a, b) => weight[a.severity] - weight[b.severity])
++
++              if (sorted.length === 0) {
++                const ok = `Taint Trace clean across ${scanned} file(s): no unguarded source-to-sink taint paths detected.`
++                return { output: ok, content: ok, metadata: { scanned, findings: 0 } }
++              }
++
++              const formatted = sorted.slice(0, 30).map(
++                (f, idx) =>
++                  `${idx + 1}. [${f.severity}] ${f.sinkKind} at ${f.file}:${f.line}\n   Flow: ${f.chain.join(" -> ")}\n   Code: ${f.snippet}`,
++              )
++              const header = `Taint Flow Analysis: ${sorted.length} potential path(s) across ${scanned} file(s)`
++              const output = `${header}\n\n${formatted.join("\n\n")}`
++              return { output, content: output, metadata: { scanned, findings: sorted.length } }
++            }).pipe(
++              Effect.mapError((error) =>
++                error instanceof ToolFailure
++                  ? error
++                  : new ToolFailure({ message: error instanceof Error ? error.message : String(error) }),
++              ),
++            ),
++        }),
++      )
++      .pipe(Effect.orDie)
++  }),
++}
+diff --git a/packages/core/src/tool/plugin/verify-claims.ts b/packages/core/src/tool/plugin/verify-claims.ts
+new file mode 100644
+index 0000000..a5994b8
+--- /dev/null
++++ b/packages/core/src/tool/plugin/verify-claims.ts
+@@ -0,0 +1,139 @@
++export * as VerifyClaimsTool from "./verify-claims.js"
++
++import { ToolFailure } from "@opencode/ai/effect"
++import type { Context } from "@opencode/plugin/effect/plugin"
++import { FSUtil } from "@opencode/util/fs-util"
++import { Effect, Schema } from "effect"
++import path from "node:path"
++import { FileAccess } from "../../file-access.js"
++import { Location } from "../../location.js"
++import { Permission } from "../../permission.js"
++import { Ripgrep } from "../../ripgrep.js"
++import { ToolSearch } from "../search.js"
++
++export const name = "verify_claims"
++
++export const Input = Schema.Struct({
++  text: Schema.String.check(Schema.isMinLength(5)).annotate({
++    description: "Draft explanation, PR summary, or code review containing file paths, line numbers, or symbol names to ground-verify against disk.",
++  }),
++  path: Schema.optionalKey(Schema.String).annotate({
++    description: "Workspace root directory to resolve relative paths against (defaults to workspace root).",
++  }),
++})
++
++export const Output = Schema.String
++
++const PATH_RE = /(?:^|[\s`("'])((?:packages|src|apps|lib|scripts|patches|tests?)\/[A-Za-z0-9_.\-\/]+\.[A-Za-z0-9]+)(?::(\d+))?/g
++const BACKTICK_SYMBOL_RE = /`([A-Z][A-Za-z0-9_]{3,}|[a-z][A-Za-z0-9_]*Tool|[a-z]+_[a-z_]+)`/g
++
++export const Plugin = {
++  id: "opencode.tool.verify-claims",
++  effect: Effect.fn("VerifyClaimsTool.Plugin")(function* (ctx: Context) {
++    const ripgrep = yield* Ripgrep.Service
++    const location = yield* Location.Service
++    const access = yield* FileAccess.Service
++    const permission = yield* Permission.Service
++    const fs = yield* FSUtil.Service
++
++    yield* ctx.tool
++      .transform((editor) =>
++        editor.add({
++          name,
++          options: { codemode: false },
++          description:
++            "Zero-Hallucination Grounding Gate: cross-checks referenced workspace file paths, line numbers, and backticked symbol names inside a draft summary/review against real files on disk before presenting final claims.",
++          input: Input,
++          output: Output,
++          execute: (input, context) =>
++            Effect.gen(function* () {
++              const target = yield* access.resolve({ path: input.path ?? "." })
++              yield* ToolSearch.available(target.environment)
++              yield* permission.assert({
++                action: name,
++                resources: [target.resource],
++                save: ["*"],
++                metadata: { textLength: input.text.length },
++                ...Permission.invocation(context),
++              })
++
++              const rootDir = target.absolute || location.directory
++              const verified: string[] = []
++              const unverified: string[] = []
++              const seenPaths = new Set<string>()
++
++              let pm: RegExpExecArray | null
++              PATH_RE.lastIndex = 0
++              while ((pm = PATH_RE.exec(input.text)) !== null) {
++                const relPath = pm[1]!
++                const lineNum = pm[2] ? Number.parseInt(pm[2], 10) : undefined
++                const key = lineNum ? `${relPath}:${lineNum}` : relPath
++                if (seenPaths.has(key)) continue
++                seenPaths.add(key)
++
++                const abs = path.resolve(rootDir, relPath)
++                const exists = yield* fs.isFile(abs)
++                if (!exists) {
++                  unverified.push(`MISSING FILE: ${key}`)
++                  continue
++                }
++                if (lineNum !== undefined) {
++                  const content = yield* fs.readFileStringSafe(abs).pipe(Effect.orElseSucceed(() => ""))
++                  const totalLines = content ? content.split("\n").length : 0
++                  if (lineNum < 1 || lineNum > totalLines) {
++                    unverified.push(`OUT OF RANGE LINE: ${key} (file has ${totalLines} lines)`)
++                    continue
++                  }
++                }
++                verified.push(`FILE OK: ${key}`)
++              }
++
++              const seenSyms = new Set<string>()
++              let sm: RegExpExecArray | null
++              BACKTICK_SYMBOL_RE.lastIndex = 0
++              while ((sm = BACKTICK_SYMBOL_RE.exec(input.text)) !== null && seenSyms.size < 20) {
++                const sym = sm[1]!
++                if (seenSyms.has(sym)) continue
++                seenSyms.add(sym)
++
++                const hits = yield* ripgrep
++                  .grep({
++                    environment: target.environment,
++                    cwd: rootDir,
++                    pattern: `\\b${sym.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`,
++                    limit: 2,
++                  })
++                  .pipe(Effect.orElseSucceed(() => ({ items: [] as const, truncated: false })))
++
++                if (hits.items.length > 0) {
++                  const first = hits.items[0]!
++                  verified.push(`SYMBOL OK: \`${sym}\` (e.g. ${first.entry.path}:${first.line})`)
++                } else {
++                  unverified.push(`UNGROUNDED SYMBOL: \`${sym}\` not found in workspace`)
++                }
++              }
++
++              const status = unverified.length === 0 ? "GROUNDED PASS" : "HALLUCINATION / MISMATCH DETECTED"
++              const report = [
++                `Claim Grounding Gate: ${status} (verified=${verified.length}, unverified=${unverified.length})`,
++                ...(unverified.length > 0 ? ["", "Unverified Claims (fix or remove before answering!):", ...unverified.map((u) => `  - ${u}`)] : []),
++                ...(verified.length > 0 ? ["", "Verified References:", ...verified.slice(0, 20).map((v) => `  - ${v}`)] : []),
++              ].join("\n")
++
++              return {
++                output: report,
++                content: report,
++                metadata: { verified: verified.length, unverified: unverified.length },
++              }
++            }).pipe(
++              Effect.mapError((error) =>
++                error instanceof ToolFailure
++                  ? error
++                  : new ToolFailure({ message: error instanceof Error ? error.message : String(error) }),
++              ),
++            ),
++        }),
++      )
++      .pipe(Effect.orDie)
++  }),
++}

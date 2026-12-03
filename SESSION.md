@@ -4,10 +4,10 @@
 
 ## Current Release State
 - **Upstream OpenCode Tag (`VERSION`)**: `2.4.3` (`anomalyco/opencode`)
-- **Current RedCode Release Version (`REDCODE_VERSION`)**: `2.4.7`
+- **Current RedCode Release Version (`REDCODE_VERSION`)**: `2.4.8`
 - **Frontier Suite Commit**: `4a0662c5e516a6a1807e37ee521d89a32e50a668`
 - **GitHub Repo**: `https://github.com/redcodecli/redcodecli` (`main`)
-- **npm Package**: `redcode-cli` (`2.4.7` — `npm i -g redcode-cli --foreground-scripts`, installs `v2.4.7` from `redcodecli/redcodecli`)
+- **npm Package**: `redcode-cli` (`2.4.7` live; update to `2.4.8` once `v2.4.8` release finishes building)
 - **Runner / Updater Script**: `/sdcard/redcode.sh` (tracks `releases/latest/download` into `/sdcard/Redcode/latest` and runs from `$HOME/.redcode-run/redcode`)
 - **Latest Documentation Repo**: `red-code-cli/redcode-docs`
 
@@ -52,6 +52,16 @@
 - Additional MCP preset in `mcp.ts`: `dbhub` (`npx -y @bytebase/dbhub --demo`, `disabled: true`).
 - Specialist subagents (`packages/core/src/plugin/agent.ts`): `critic` (adversarial Judge) and `swarm` (parallel worktree coordinator), plus `repo_map` & `db_intel` permissions on `explore`, `architect`, and `reviewer`.
 - Built-in slash commands (`packages/core/src/plugin/command.ts`): `/swarm`, `/issue`, `/critic`, `/perf`.
+
+### 6. Agent Hyper-Frontier Suite — Batch 4 (`patches/redcode-agent-hyper-v248.patch`)
+- `taint_trace` (`packages/core/src/tool/plugin/taint-trace.ts`): Multi-hop Source-to-Sink taint dataflow analyzer across untrusted request/CLI inputs and exec/eval/SQL/XSS/FS/SSRF sinks with sanitizer checks.
+- `fuzz_probe` (`packages/core/src/tool/plugin/fuzz-probe.ts`): Property-based adversarial fuzzer generating NaN/-0/`__proto__`/RTL Unicode/path-traversal edge inputs against exported JS/TS functions.
+- `blackboard` (`packages/core/src/tool/plugin/blackboard.ts`): Shared Swarm Blackboard (`.redcode/blackboard/<topic>.json`) with typed facts, rejected hypotheses, interface contracts, and exclusive TTL file edit leases.
+- `causal_trace` (`packages/core/src/tool/plugin/causal-trace.ts`): Causal Bug Time-Machine combining cross-file caller call-sites (`ripgrep.grep`) with line-level `git log -L`/`-S` symbol evolution.
+- `semantic_diff` (`packages/core/src/tool/plugin/semantic-diff.ts`): Behavioral & control-flow diff comparing exported signatures, `if`/`switch`/`catch` branches, early returns, throws, and `await` counts against git refs.
+- `verify_claims` (`packages/core/src/tool/plugin/verify-claims.ts`): Zero-Hallucination Grounding Gate checking referenced workspace paths, line numbers, and backticked symbols against real files.
+- Specialist subagents (`packages/core/src/plugin/agent.ts`): `strategist` (Tree-of-Thought branch planner) and `tournament` (Best-of-N worktree solver coordinator + Judge).
+- Built-in slash commands (`packages/core/src/plugin/command.ts`): `/compete`, `/tot`, `/pentest`, `/fuzz`, `/trace`.
 
 ---
 
