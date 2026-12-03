@@ -67,7 +67,11 @@ jobs:
           patch -p1 -d src < patches/redcode-background-server-fix.patch
           patch -p1 -d src < patches/redcode-sdk-suite-v2410.patch
           patch -p1 -d src < patches/redcode-shell-settle-fix-v2411.patch
+          patch -p1 -d src < patches/redcode-branding-slash-v2412.patch
           python3 scripts/rebrand_redcode.py src
+          grep -qi "Roshan hacker" src/packages/core/src/session/runner/prompt/system.txt
+          grep -qi "Roshan hacker" src/packages/core/src/plugin/skill/redcode.md
+          grep -q "settings\." src/packages/app/src/composer/model.ts
           grep -qi "running in RedCode" src/packages/core/src/session/runner/prompt/system.txt
           grep -qi "running in RedCode" src/packages/core/src/plugin/system-prompt/gpt.txt
           grep -qi "running in RedCode" src/packages/core/src/plugin/system-prompt/gpt-6.2.txt
@@ -183,6 +187,16 @@ jobs:
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Cache Bun dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.bun/install/cache
+            src/node_modules
+          key: bun-deps-${{ runner.os }}-${{ hashFiles('src/bun.lock') }}
+          restore-keys: |
+            bun-deps-${{ runner.os }}-
 
       - name: Install dependencies
         working-directory: src

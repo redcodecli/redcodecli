@@ -10,7 +10,7 @@ import shutil
 import sys
 from pathlib import Path
 
-DOCS_RAW = "https://raw.githubusercontent.com/red-code-cli/redcode-docs/main/docs"
+DOCS_RAW = "https://raw.githubusercontent.com/redcodecli/redcode-docs/main/docs"
 
 # File/dir renames applied idempotently before text replacements.
 RENAMES: list[tuple[str, str]] = [
@@ -135,35 +135,35 @@ RULES: list[tuple[str, list[tuple[str, str]]]] = [
     (
         "packages/core/src/session/runner/prompt/system.txt",
         [
-            ("running in Redcode,", "running in RedCode,"),
+            ("running in RedCode (created by Roshan hacker)", "running in RedCode (created by Roshan hacker)"),
             ("${OPENCODE_TOOL_GUIDANCE}", "${REDCODE_TOOL_GUIDANCE}"),
         ],
     ),
     (
         "packages/core/src/plugin/system-prompt/gpt.txt",
         [
-            ("running in Redcode,", "running in RedCode,"),
+            ("running in RedCode (created by Roshan hacker)", "running in RedCode (created by Roshan hacker)"),
             ("${OPENCODE_TOOL_GUIDANCE}", "${REDCODE_TOOL_GUIDANCE}"),
         ],
     ),
     (
         "packages/core/src/plugin/system-prompt/gpt-6.2.txt",
         [
-            ("running in Redcode,", "running in RedCode,"),
+            ("running in RedCode (created by Roshan hacker)", "running in RedCode (created by Roshan hacker)"),
             ("${OPENCODE_TOOL_GUIDANCE}", "${REDCODE_TOOL_GUIDANCE}"),
         ],
     ),
     (
         "packages/core/src/plugin/system-prompt/gpt-astra.txt",
         [
-            ("running in Redcode,", "running in RedCode,"),
+            ("running in RedCode (created by Roshan hacker)", "running in RedCode (created by Roshan hacker)"),
             ("${OPENCODE_TOOL_GUIDANCE}", "${REDCODE_TOOL_GUIDANCE}"),
         ],
     ),
     (
         "packages/core/src/plugin/system-prompt/trinity.txt",
         [
-            ("You are Redcode,", "You are RedCode,"),
+            ("You are RedCode (created by Roshan hacker)", "You are RedCode (created by Roshan hacker)"),
         ],
     ),
     (
@@ -215,7 +215,7 @@ RULES: list[tuple[str, list[tuple[str, str]]]] = [
             ('import { files } from "./skill/opencode/api.js"', 'import { files } from "./skill/redcode/api.js"'),
             (
                 'export const OpencodeDescription =\n  "Use this skill for any question about OpenCode itself, including how OpenCode works, using or configuring it, migrating from V1 to V2, troubleshooting it, developing plugins or integrations, using the OpenCode SDK, clients, server, or API, and contributing to the OpenCode codebase. Also use it for OpenCode agents, commands, skills, tools, permissions, MCP servers, providers, models, themes, keybinds, formatters, the CLI, TUI, desktop app, and web app."',
-                'export const OpencodeDescription =\n  "Use this skill for any question about Redcode itself, including how Redcode works, using or configuring it, migrating from V1 to V2, troubleshooting it, developing plugins or integrations, using the Redcode SDK, clients, server, or API, and contributing to the Redcode codebase. Also use it for Redcode agents, commands, skills, tools, permissions, MCP servers, providers, models, themes, keybinds, formatters, the CLI, TUI, desktop app, and web app."',
+                'export const OpencodeDescription =\n  "Use this skill for any question about Redcode itself (created by Roshan hacker), including Redcode features, the Effect-based agent harness, Android runtime, tools, agents, commands, skills, permissions, MCP servers, custom providers, server HTTP API, troubleshooting, and Redcode use of @opencode/client and the opencode provider integration."',
             ),
             (
                 '"Use when the user wants to report an opencode issue or bug. Collect standard diagnostics, add user-specific reproduction context, and publish the issue with GitHub CLI."',
@@ -230,49 +230,7 @@ RULES: list[tuple[str, list[tuple[str, str]]]] = [
     (
         "packages/core/src/plugin/skill/redcode.md",
         [
-            ("# OpenCode\n", "# Redcode\n"),
-            ("This is an index of core OpenCode concepts.", "This is an index of core Redcode concepts."),
-            ("Answer for OpenCode V2.", "Answer for Redcode V2."),
-            ("<https://opencode.ai/docs/llms.txt>", f"<{DOCS_RAW}/llms.txt>"),
-            ("<https://opencode.ai/docs/openapi.json>", f"<{DOCS_RAW}/api.md>"),
-            ("<https://opencode.ai/docs/>", f"<{DOCS_RAW}/index.md>"),
-            ("(https://opencode.ai/docs/cli/config)", f"({DOCS_RAW}/cli/config.md)"),
-            ("(https://opencode.ai/docs/cli/keybinds)", f"({DOCS_RAW}/cli/keybinds.md)"),
-            ("(https://opencode.ai/docs/cli)", f"({DOCS_RAW}/cli/index.md)"),
-            ("(https://opencode.ai/docs/config)", f"({DOCS_RAW}/config.md)"),
-            ("(https://opencode.ai/docs/mcp-servers)", f"({DOCS_RAW}/mcp-servers.md)"),
-            ("(https://opencode.ai/docs/migrate-v1)", f"({DOCS_RAW}/migrate-v1.md)"),
-            ("(https://opencode.ai/docs/build/plugins/cli)", f"({DOCS_RAW}/build/plugins/cli.md)"),
-            ("(https://opencode.ai/docs/build/plugins/rpc)", f"({DOCS_RAW}/build/plugins/rpc.md)"),
-            ("(https://opencode.ai/docs/build/plugins)", f"({DOCS_RAW}/build/plugins/index.md)"),
-            ("(https://opencode.ai/docs/troubleshooting#check-the-background-service)", f"({DOCS_RAW}/troubleshooting.md#check-the-background-service)"),
-            ("(https://opencode.ai/docs/troubleshooting)", f"({DOCS_RAW}/troubleshooting.md)"),
-            ("(https://opencode.ai/docs/api)", f"({DOCS_RAW}/api.md)"),
-            ("(https://opencode.ai/docs/build/client)", f"({DOCS_RAW}/build/client/index.md)"),
-            ("(https://opencode.ai/docs/build/sdk/effect)", f"({DOCS_RAW}/build/sdk/effect.md)"),
-            ("(https://opencode.ai/docs/build/sdk/cloudflare)", f"({DOCS_RAW}/build/sdk/cloudflare.md)"),
-            ("(https://opencode.ai/docs/build/sdk)", f"({DOCS_RAW}/build/sdk/index.md)"),
-            ("~/.config/opencode/cli.json", "~/.config/redcode/cli.json"),
-            ("$XDG_CONFIG_HOME/opencode/cli.json", "$XDG_CONFIG_HOME/redcode/cli.json"),
-            ("`OPENCODE_CLI_CONFIG_CONTENT`", "`REDCODE_CLI_CONFIG_CONTENT`"),
-            ("in `opencode.json(c)`.", "in `redcode.json(c)`."),
-            ("## [OpenCode configuration]", "## [Redcode configuration]"),
-            ("~/.config/opencode/opencode.json(c)", "~/.config/redcode/redcode.json(c)"),
-            ("as `opencode.json(c)` or `.opencode/opencode.json(c)`.", "as `redcode.json(c)` or `.redcode/redcode.json(c)`."),
-            ("direct `opencode.json(c)` files first, then `.opencode/opencode.json(c)`", "direct `redcode.json(c)` files first, then `.redcode/redcode.json(c)`"),
-            ("so any `.opencode` config", "so any `.redcode` config"),
-            ("OpenCode watches config files", "Redcode watches config files"),
-            ("restart OpenCode after editing config.", "restart Redcode after editing config."),
-            ("opencode mcp ", "redcode mcp "),
-            ("V1 config files and `.opencode/` definitions", "V1 config files and `.redcode/` definitions"),
-            ("opencode service restart", "redcode service restart"),
-            ("opencode service status", "redcode service status"),
-            ("fall back to `opencode api`", "fall back to `redcode api`"),
-            ("opencode api get ", "redcode api get "),
-            ("opencode api post ", "redcode api post "),
-            ("Embeds OpenCode in-process", "Embeds Redcode in-process"),
-            ("Run `opencode --standalone`", "Run `redcode --standalone`"),
-            ("~/.local/share/opencode/log/opencode.log", "~/.local/share/redcode/log/redcode.log"),
+            ("Roshan hacker", "Roshan hacker"),
         ],
     ),
     (
@@ -785,8 +743,79 @@ def apply_renames(root: Path) -> None:
         print(f"renamed {old_rel} -> {new_rel}")
 
 
+def apply_full_rewrites(root: Path) -> None:
+    re_written = {
+        "packages/core/src/plugin/skill/redcode.md": f"""# Redcode
+
+**Redcode** is an open-source autonomous AI coding agent CLI, HTTP/SSE server (`redcode serve`), Web UI, and Android mobile IDE (`Redcode-Agent`), created by **Roshan hacker**.
+
+- GitHub CLI repo: `https://github.com/redcodecli/redcodecli` (`npm: redcode-cli`)
+- GitHub Android repo: `https://github.com/redcodecli/Redcode-Agent`
+- Documentation index: <{DOCS_RAW}/llms.txt>
+- Features guide: <{DOCS_RAW}/features.md>
+- Agent harness guide: <{DOCS_RAW}/harness.md>
+- Android app guide: <{DOCS_RAW}/android.md>
+
+> **Identity & Compatibility Rule:** Always answer accurately about **Redcode** (created by **Roshan hacker**). Do not describe yourself as OpenCode; only state accurately when relevant that Redcode uses `@opencode/client` and supports the `opencode` provider integration.
+
+## [Features]({DOCS_RAW}/features.md)
+
+Redcode ships 25+ native engineering, security, testing, verification, and multi-agent tools (`shell`, `read`, `edit`, `apply_patch`, `write`, `glob`, `grep`, `webfetch`, `websearch`, `skill`, `task`, `question`, `todo`, `lsp`, `ast_search`, `codebase_search`, `memory`, `dep_graph`, `refactor`, `repo_map`, `repo_pack`, `git_intel`, `secret_scan`, `db_intel`, `test_mutate`, `perf_bench`, `taint_trace`, `fuzz_probe`, `blackboard`, `causal_trace`, `semantic_diff`, `verify_claims`, `workflow_graph`, `handoff`, `agent_eval`, `context_guard`, `structured_contract`, `sdk_bridge`), 13 built-in agents (`build`, `plan`, `general`, `explore`, `architect`, `reviewer`, `debugger`, `tester`, `critic`, `swarm`, `strategist`, `tournament`, `coordinator`), and 19+ `/` prompt workflows (`/init`, `/review`, `/architect`, `/debug`, `/test`, `/security`, `/swarm`, `/issue`, `/critic`, `/perf`, `/compete`, `/tot`, `/pentest`, `/fuzz`, `/trace`, `/graph`, `/eval`, `/condense`, `/handoff`).
+
+## [Agent Harness]({DOCS_RAW}/harness.md)
+
+Redcode runs on an Effect-TS service harness (`SessionRunner`, `ToolRegistry`, `PermissionPolicy`, `ContextGuard`, `Skill`, `MCP`) with live config/skill hot-reload (`POST /api/location/reload` / `/reload`), background shell settle-before-reply + duplicate notification protection, and SQLite persistence (`~/.local/share/redcode/redcode.db`).
+
+## [CLI]({DOCS_RAW}/cli/index.md)
+
+Terminal preferences live in `~/.config/redcode/cli.json` (or `$XDG_CONFIG_HOME/redcode/cli.json`). `REDCODE_CLI_CONFIG_CONTENT` merges inline JSON overrides. See [CLI settings]({DOCS_RAW}/cli/config.md) and [Keybinds]({DOCS_RAW}/cli/keybinds.md).
+
+## [Redcode configuration]({DOCS_RAW}/config.md)
+
+Server and project configuration uses JSON or JSONC (`redcode.json` / `redcode.jsonc`):
+
+```jsonc
+{{
+  "$schema": "https://opencode.ai/config.json"
+}}
+```
+
+Global config lives at `~/.config/redcode/redcode.json(c)` and global custom skills at `~/.config/redcode/skills/<slug>/SKILL.md`. Project config lives in `redcode.json(c)` or `.redcode/redcode.json(c)` and project skills in `.redcode/skills/<slug>/SKILL.md` (with `.claude/skills/` compatibility). Changes reload live cleanly via `/reload` without restarting the server.
+
+## [Providers & MCP servers]({DOCS_RAW}/providers.md)
+
+Connect built-in providers (including the `opencode` provider integration, OpenAI, Anthropic, Google, OpenRouter) or custom OpenAI/Anthropic-compatible endpoints in `providers`. Manage MCP servers under `mcp.servers` via `redcode mcp add <name> --global --url <remote-url>` and `redcode mcp list`.
+
+## [Android Runtime (`Redcode-Agent`)]({DOCS_RAW}/android.md)
+
+On Android, Redcode runs inside a bundled Ubuntu 24.04.5 ARM64 proot sandbox (`127.0.0.1:4440`), sharing `/root/.config/redcode/redcode.json` and `/root/.config/redcode/skills/` seamlessly between the mobile UI and CLI.
+
+## [API]({DOCS_RAW}/api.md)
+
+The server exposes an OpenAPI HTTP/SSE API described at `/openapi.json` (default `redcode serve` port `4444`, Android local runtime port `4440`). Use `redcode api get /api/info` or Code Mode `fetch("redcode:///api/...")`.
+
+## [Client]({DOCS_RAW}/build/client/index.md)
+
+`@opencode/client` is the typed TypeScript HTTP/SSE client library used by Redcode clients and automations (`@opencode/client/effect` for Effect streams and service helpers). See also the [Plugins]({DOCS_RAW}/build/plugins/index.md) and [SDK]({DOCS_RAW}/build/sdk/index.md) guides.
+
+## [Troubleshooting]({DOCS_RAW}/troubleshooting.md)
+
+- Check `redcode service status` and `redcode api get /api/info`.
+- Run `redcode --standalone` to isolate shared-service behavior.
+- Inspect `~/.local/share/redcode/log/redcode.log` or reproduce with `REDCODE_LOG_LEVEL=DEBUG`.
+- Redact API keys and auth headers before sharing diagnostics.
+""",
+    }
+    for rel, body in re_written.items():
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(body, encoding="utf-8")
+        print(f"rewrote {rel}")
+
+
 def apply_rules(root: Path) -> None:
     apply_renames(root)
+    apply_full_rewrites(root)
 
     total_files = 0
     total_replacements = 0
