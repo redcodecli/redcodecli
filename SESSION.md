@@ -4,10 +4,10 @@
 
 ## Current Release State
 - **Upstream OpenCode Tag (`VERSION`)**: `2.4.3` (`anomalyco/opencode`)
-- **Current RedCode Release Version (`REDCODE_VERSION`)**: `2.4.9`
-- **Frontier Suite Commit**: `4a0662c5e516a6a1807e37ee521d89a32e50a668`
+- **Current RedCode Release Version (`REDCODE_VERSION`)**: `2.4.10`
+- **Frontier Suite Commit**: `c5851cc` upstream + 11 patches (`redcode-sdk-suite-v2410.patch` at `v2.4.10`)
 - **GitHub Repo**: `https://github.com/redcodecli/redcodecli` (`main`)
-- **npm Package**: `redcode-cli` (`2.4.9` — `npm i -g redcode-cli --foreground-scripts`)
+- **npm Package**: `redcode-cli` (`2.4.10` — `npm i -g redcode-cli --foreground-scripts`)
 - **Runner / Updater Script**: `/sdcard/redcode.sh` (tracks `releases/latest/download` into `/sdcard/Redcode/latest` and runs from `$HOME/.redcode-run/redcode`)
 - **Latest Documentation Repo**: `red-code-cli/redcode-docs`
 
@@ -65,6 +65,19 @@
 
 ### 7. Background Server Reliability Fix (`patches/redcode-background-server-fix.patch`)
 - `packages/core/src/tool/plugin/shell.ts` (`normalizeBackgroundCommand`) + `packages/core/src/session/system-prompt.ts`: Strips trailing single unescaped `&` on supervised background commands (and auto-promotes trailing `&` calls in interactive sessions to `background: true`), preventing wrapper shell premature `exit 0` -> closed stdio pipes (`BrokenPipeError` / `EPIPE` -> empty localhost replies) and false completion notifications.
+
+### 8. Duplicate Shell Notification Fix & Cross-Framework SDK Engine Suite (`patches/redcode-sdk-suite-v2410.patch`)
+- **Duplicate Shell Notification & Error Handling Fix** (`packages/core/src/tool/plugin/shell.ts`, `packages/core/src/session/system-prompt.ts`):
+  - Idempotent notification deduplication (`deliveredShellNotifications`), intentional-kill tracking (`recentKillCommands` 20s window + `SIGTERM`/`SIGKILL`/`SIGINT`/`143`/`137`/`130` & `cancelled` detection -> quiet `resume: false` record without waking a duplicate `+ 1 thought` reply), while preserving automatic wakeup (`resume: true`) for genuine completions (`npm run build`, unexpected crashes).
+  - Hardened Effect error boundaries (`Effect.catchTag("Session.NotFoundError", ...)` + `Effect.catchCause(...)`) on `sessions.synthetic`, `jobs.completeBackground`, and `notifyWhenDone`.
+- **6 New Self-Contained Agent SDK Engine Tools** (`packages/core/src/tool/plugin/` + `sdk-shared.ts`, zero new npm dependencies):
+  - `workflow_graph` (`workflow-graph.ts`, LangGraph + MAF): Stateful directed graph with conditional routing, human approval gates, `maxSteps` loop guard, checkpoints, and time-travel `rewind`.
+  - `handoff` (`handoff.ts`, OpenAI Agents SDK): Scoped agent-to-agent handoff envelopes (`.redcode/handoffs/`) with secret-leak & workspace path containment Tripwire guardrails.
+  - `agent_eval` (`agent-eval.ts`, Google ADK): `app:`/`user:`/`session:` hierarchical scoped state + golden tool-trajectory regression suite scorer.
+  - `context_guard` (`context-guard.ts`, OpenHands SDK): Structural context condenser (`condense`) preserving paths/errors/decisions + pre-flight command/diff risk scorer (`LOW`/`MEDIUM`/`HIGH`/`CRITICAL`).
+  - `structured_contract` (`structured-contract.ts`, Claude Agent SDK): JSON schema validator with concrete auto-repair hints + turn/duration budget tracker.
+  - `sdk_bridge` (`sdk-bridge.ts`): Cross-framework polyglot discovery & local runner for workspace LangGraph, Google ADK, Claude Agent SDK, OpenAI Agents SDK, OpenHands, and Microsoft Agent Framework scripts.
+- **New Subagent & Slash Commands**: `coordinator` subagent (`agent.ts`) and `/graph`, `/eval`, `/condense`, `/handoff` commands (`command.ts`).
 
 ---
 

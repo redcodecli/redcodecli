@@ -65,6 +65,7 @@ jobs:
           patch -p1 -d src < patches/redcode-agent-frontier-v245.patch
           patch -p1 -d src < patches/redcode-agent-hyper-v248.patch
           patch -p1 -d src < patches/redcode-background-server-fix.patch
+          patch -p1 -d src < patches/redcode-sdk-suite-v2410.patch
           python3 scripts/rebrand_redcode.py src
           grep -qi "running in RedCode" src/packages/core/src/session/runner/prompt/system.txt
           grep -qi "running in RedCode" src/packages/core/src/plugin/system-prompt/gpt.txt
@@ -146,6 +147,27 @@ jobs:
           grep -q 'name: "fuzz"' src/packages/core/src/plugin/command.ts
           grep -q 'name: "trace"' src/packages/core/src/plugin/command.ts
           grep -q 'normalizeBackgroundCommand' src/packages/core/src/tool/plugin/shell.ts
+          grep -q 'deliveredShellNotifications' src/packages/core/src/tool/plugin/shell.ts
+          grep -q 'recentKillCommands' src/packages/core/src/tool/plugin/shell.ts
+          grep -q 'Effect.catchCause' src/packages/core/src/tool/plugin/shell.ts
+          test -f src/packages/core/src/tool/plugin/sdk-shared.ts
+          test -f src/packages/core/src/tool/plugin/workflow-graph.ts
+          test -f src/packages/core/src/tool/plugin/handoff.ts
+          test -f src/packages/core/src/tool/plugin/agent-eval.ts
+          test -f src/packages/core/src/tool/plugin/context-guard.ts
+          test -f src/packages/core/src/tool/plugin/structured-contract.ts
+          test -f src/packages/core/src/tool/plugin/sdk-bridge.ts
+          grep -q 'WorkflowGraphTool.Plugin' src/packages/core/src/plugin/internal.ts
+          grep -q 'HandoffTool.Plugin' src/packages/core/src/plugin/internal.ts
+          grep -q 'AgentEvalTool.Plugin' src/packages/core/src/plugin/internal.ts
+          grep -q 'ContextGuardTool.Plugin' src/packages/core/src/plugin/internal.ts
+          grep -q 'StructuredContractTool.Plugin' src/packages/core/src/plugin/internal.ts
+          grep -q 'SdkBridgeTool.Plugin' src/packages/core/src/plugin/internal.ts
+          grep -q 'Agent.ID.make("coordinator")' src/packages/core/src/plugin/agent.ts
+          grep -q 'name: "graph"' src/packages/core/src/plugin/command.ts
+          grep -q 'name: "eval"' src/packages/core/src/plugin/command.ts
+          grep -q 'name: "condense"' src/packages/core/src/plugin/command.ts
+          grep -q 'name: "handoff"' src/packages/core/src/plugin/command.ts
           echo "patches and rebrand applied"
 
       - name: Set up Node

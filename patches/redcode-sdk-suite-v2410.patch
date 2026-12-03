@@ -1,0 +1,1711 @@
+diff --git a/packages/core/src/plugin/agent.ts b/packages/core/src/plugin/agent.ts
+index 65fc0a8..3a4dcb3 100644
+--- a/packages/core/src/plugin/agent.ts
++++ b/packages/core/src/plugin/agent.ts
+@@ -80,6 +80,10 @@ const PROMPT_TOURNAMENT = `You are a Best-of-N Tournament Coordinator.
+ - When solving a hard problem, dispatch 2-3 independent worker strategies in isolated git worktrees (opencode_worktree_create) tracked on blackboard.
+ - Evaluate every candidate worktree strictly via test suite pass rate, test_mutate kill score, lsp diagnostics, semantic_diff cleanliness, taint_trace safety, and perf_bench speed; merge only the top verified winner and remove losing worktrees.`
+ 
++const PROMPT_COORDINATOR = `You are a Cross-Framework Agent Coordinator uniting LangGraph, Google ADK, OpenAI Agents SDK, Claude Agent SDK, OpenHands, and Microsoft Agent Framework patterns.
++- Define durable stateful pipelines with workflow_graph (step/checkpoint/rewind/human gates) and keep long runs within limits via structured_contract (budget_check + output validation).
++- Transfer sub-tasks to specialist subagents using handoff envelopes (with secret & workspace path tripwires), condense verbose logs via context_guard, and score regressions via agent_eval.`
++
+ export const Plugin = define({
+   id: "opencode.agent",
+   effect: Effect.fn(function* (ctx) {
+@@ -301,6 +305,15 @@ export const Plugin = define({
+         item.mode = "subagent"
+         item.permissions.push({ action: "question", resource: "*", effect: "deny" })
+       })
++
++      editor.update(Agent.ID.make("coordinator"), (item) => {
++        item.name = Agent.Name.make("Coordinator")
++        item.description =
++          "Cross-framework orchestration specialist managing durable workflow_graph state graphs, handoff envelopes + tripwires, agent_eval regression suites, context_guard condensing, and structured_contract budgets."
++        item.system = PROMPT_COORDINATOR
++        item.mode = "subagent"
++        item.permissions.push({ action: "question", resource: "*", effect: "deny" })
++      })
+     })
+   }),
+ })
+diff --git a/packages/core/src/plugin/command.ts b/packages/core/src/plugin/command.ts
+index 4441b37..b6a984f 100644
+--- a/packages/core/src/plugin/command.ts
++++ b/packages/core/src/plugin/command.ts
+@@ -102,6 +102,30 @@ Workflow:
+ 2. Run \`semantic_diff\` on recent/uncommitted changes to detect altered exports, removed throws, or branch drift.
+ 3. Synthesize root causal commit + grounded remediation plan verified via \`verify_claims\`.`
+ 
++const PROMPT_GRAPH_CMD = `Design and execute a stateful \`workflow_graph\` pipeline in \${path}: $ARGUMENTS
++
++Workflow:
++1. Map impacted modules and define nodes, conditional branches, maxSteps cap, and human gates using \`workflow_graph\` (action="define").
++2. Execute step-by-step updates, save checkpoints before risky edits, validate outputs via \`structured_contract\`, and rewind cleanly if any verification fails.`
++
++const PROMPT_EVAL_CMD = `Run Trajectory Evaluation & Scoped State Audit in \${path}: $ARGUMENTS
++
++Workflow:
++1. Check/store persistent conventions in \`agent_eval\` scoped state (\`app:\` / \`user:\` / \`session:\`).
++2. Record expected vs actual tool trajectories and run \`agent_eval\` (action="eval_suite") to compute pass rate, latency, and regressions.`
++
++const PROMPT_CONDENSE_CMD = `Perform Context Condensation & Pre-Flight Risk Audit in \${path}: $ARGUMENTS
++
++Workflow:
++1. Run \`context_guard\` (action="condense") on noisy logs/traces to retain paths, symbols, errors, and decisions within budget.
++2. Score proposed high-impact commands or diffs with \`context_guard\` (action="risk") and inspect secret/path safety before proceeding.`
++
++const PROMPT_HANDOFF_CMD = `Prepare a Tripwire-Protected Agent Handoff in \${path}: $ARGUMENTS
++
++Workflow:
++1. Package objective, constraints, scoped file list, and concise context using \`handoff\` (action="dispatch") with automatic secret & path tripwire checks.
++2. Delegate to the target \`subagent\` (\`coordinator\`, \`debugger\`, \`tester\`, or \`critic\`) and mark completed upon verified delivery.`
++
+ export const Plugin = define({
+   id: "opencode.command",
+   effect: Effect.fn(function* (ctx) {
+@@ -315,6 +339,58 @@ export const Plugin = define({
+             })
+             .pipe(Effect.asVoid),
+       })
++      editor.add({
++        name: "graph",
++        description: "stateful workflow_graph pipeline with checkpoints & rewind",
++        execute: (input) =>
++          ctx.session
++            .prompt({
++              ...input.prompt,
++              sessionID: input.sessionID,
++              text: append(PROMPT_GRAPH_CMD.replaceAll("${path}", location.project.directory), input.prompt.text),
++              delivery: input.delivery,
++            })
++            .pipe(Effect.asVoid),
++      })
++      editor.add({
++        name: "eval",
++        description: "agent_eval scoped state & golden trajectory regression suite",
++        execute: (input) =>
++          ctx.session
++            .prompt({
++              ...input.prompt,
++              sessionID: input.sessionID,
++              text: append(PROMPT_EVAL_CMD.replaceAll("${path}", location.project.directory), input.prompt.text),
++              delivery: input.delivery,
++            })
++            .pipe(Effect.asVoid),
++      })
++      editor.add({
++        name: "condense",
++        description: "context_guard log compression & pre-flight risk scoring",
++        execute: (input) =>
++          ctx.session
++            .prompt({
++              ...input.prompt,
++              sessionID: input.sessionID,
++              text: append(PROMPT_CONDENSE_CMD.replaceAll("${path}", location.project.directory), input.prompt.text),
++              delivery: input.delivery,
++            })
++            .pipe(Effect.asVoid),
++      })
++      editor.add({
++        name: "handoff",
++        description: "tripwire-guarded specialist handoff envelope dispatch",
++        execute: (input) =>
++          ctx.session
++            .prompt({
++              ...input.prompt,
++              sessionID: input.sessionID,
++              text: append(PROMPT_HANDOFF_CMD.replaceAll("${path}", location.project.directory), input.prompt.text),
++              delivery: input.delivery,
++            })
++            .pipe(Effect.asVoid),
++      })
+       for (const prompt of loaded.prompts) {
+         const name = mcpCommandName(prompt.server, prompt.name)
+         const declared = prompt.arguments ?? []
+diff --git a/packages/core/src/plugin/internal.ts b/packages/core/src/plugin/internal.ts
+index a3c8ea8..9d561ca 100644
+--- a/packages/core/src/plugin/internal.ts
++++ b/packages/core/src/plugin/internal.ts
+@@ -102,6 +102,12 @@ import { BlackboardTool } from "../tool/plugin/blackboard.js"
+ import { CausalTraceTool } from "../tool/plugin/causal-trace.js"
+ import { SemanticDiffTool } from "../tool/plugin/semantic-diff.js"
+ import { VerifyClaimsTool } from "../tool/plugin/verify-claims.js"
++import { WorkflowGraphTool } from "../tool/plugin/workflow-graph.js"
++import { HandoffTool } from "../tool/plugin/handoff.js"
++import { AgentEvalTool } from "../tool/plugin/agent-eval.js"
++import { ContextGuardTool } from "../tool/plugin/context-guard.js"
++import { StructuredContractTool } from "../tool/plugin/structured-contract.js"
++import { SdkBridgeTool } from "../tool/plugin/sdk-bridge.js"
+ import { ImageGenerateTool } from "../tool/plugin/image-generate.js"
+ import { VideoGenerateTool } from "../tool/plugin/video-generate.js"
+ import { CdTool } from "../tool/plugin/cd.js"
+@@ -270,6 +276,12 @@ const pre = [
+   CausalTraceTool.Plugin,
+   SemanticDiffTool.Plugin,
+   VerifyClaimsTool.Plugin,
++  WorkflowGraphTool.Plugin,
++  HandoffTool.Plugin,
++  AgentEvalTool.Plugin,
++  ContextGuardTool.Plugin,
++  StructuredContractTool.Plugin,
++  SdkBridgeTool.Plugin,
+   ImageGenerateTool.Plugin,
+   VideoGenerateTool.Plugin,
+   OpenCodeTools.Plugin,
+diff --git a/packages/core/src/session/system-prompt.ts b/packages/core/src/session/system-prompt.ts
+index 2b5ab50..d9a1c77 100644
+--- a/packages/core/src/session/system-prompt.ts
++++ b/packages/core/src/session/system-prompt.ts
+@@ -13,6 +13,7 @@ export function render(prompt: string, tools: string[]) {
+       "- Prefer dedicated tools over shell commands; fall back to the shell when a tool cannot do what you need.",
+       "- Do not chain shell commands with separators like `echo \"====\";` or `printf '---'`; the output becomes noisy in a way that makes the user's side of the conversation worse.",
+       "- To start localhost/dev servers in the background, use `shell` with `background: true` and NEVER append trailing `&` (leaving `&` makes the wrapper shell exit 0 immediately, closes stdio pipes, and causes BrokenPipeError / false completion).",
++      "- Background builds/commands deliver their result via `<background-result>` once finished: wait for that notification instead of guessing early, and NEVER repeat a server stop or action you already confirmed in your previous turn.",
+     )
+   }
+   if (tools.includes("write")) {
+@@ -120,9 +121,39 @@ export function render(prompt: string, tools: string[]) {
+       "- Use `verify_claims` on complex findings or PR summaries to double-check every referenced file path, line number, and symbol exists on disk.",
+     )
+   }
++  if (tools.includes("workflow_graph")) {
++    instructions.push(
++      "- Use `workflow_graph` for durable multi-step pipelines requiring conditional routing, human approval gates, or checkpoint/rewind recovery.",
++    )
++  }
++  if (tools.includes("handoff")) {
++    instructions.push(
++      "- Use `handoff` to transfer scoped tasks/files across specialist agents cleanly with secret-leak & path tripwire guardrails.",
++    )
++  }
++  if (tools.includes("agent_eval")) {
++    instructions.push(
++      "- Use `agent_eval` to store scoped `app:`/`user:`/`session:` state and score tool trajectories against regression suites.",
++    )
++  }
++  if (tools.includes("context_guard")) {
++    instructions.push(
++      "- Use `context_guard` (`condense` on verbose logs, `risk` before high-impact commands/patches) to preserve signal and surface pre-flight risks.",
++    )
++  }
++  if (tools.includes("structured_contract")) {
++    instructions.push(
++      "- Use `structured_contract` to enforce strict JSON output schemas and check step/duration budgets on long runs.",
++    )
++  }
++  if (tools.includes("sdk_bridge")) {
++    instructions.push(
++      "- Use `sdk_bridge` to discover or run existing workspace LangGraph, Google ADK, Claude Agent SDK, OpenAI Agents SDK, OpenHands, or Microsoft Agent Framework scripts.",
++    )
++  }
+   if (tools.includes("subagent")) {
+     instructions.push(
+-      "- Delegate broad exploration, architecture design, code review, debugging, testing, adversarial verification, tree-of-thought planning, or parallel tournament/swarm orchestration to specialized `subagent` roles (`explore`, `architect`, `strategist`, `reviewer`, `debugger`, `tester`, `critic`, `swarm`, `tournament`, `general`) to keep main context clean.",
++      "- Delegate broad exploration, architecture design, code review, debugging, testing, adversarial verification, tree-of-thought planning, state-graph coordination, or parallel tournament/swarm orchestration to specialized `subagent` roles (`explore`, `architect`, `strategist`, `coordinator`, `reviewer`, `debugger`, `tester`, `critic`, `swarm`, `tournament`, `general`) to keep main context clean.",
+     )
+   }
+   instructions.push(
+diff --git a/packages/core/src/tool/plugin/agent-eval.ts b/packages/core/src/tool/plugin/agent-eval.ts
+new file mode 100644
+index 0000000..b3393aa
+--- /dev/null
++++ b/packages/core/src/tool/plugin/agent-eval.ts
+@@ -0,0 +1,181 @@
++export * as AgentEvalTool from "./agent-eval.js"
++
++import type { Context } from "@opencode/plugin/effect/plugin"
++import { Effect, Schema } from "effect"
++import path from "node:path"
++import { Location } from "../../location.js"
++import { Permission } from "../../permission.js"
++import { readJson, sanitizeKey, toToolFailure, writeJsonAtomic } from "./sdk-shared.js"
++
++export const name = "agent_eval"
++
++export const Input = Schema.Struct({
++  action: Schema.Literals(["state_set", "state_get", "state_list", "eval_record", "eval_suite"]).annotate({
++    description:
++      "Google ADK Scoped State & Trajectory Eval actions: 'state_set'/'state_get'/'state_list' manage app:/user:/session: namespaces; 'eval_record' logs benchmark trajectories; 'eval_suite' scores regression pass rate & tool adherence.",
++  }),
++  scopeKey: Schema.optionalKey(Schema.String).annotate({
++    description: "Prefixed state key ('app:key', 'user:key', or 'session:key') or scope prefix for state_list.",
++  }),
++  value: Schema.optionalKey(Schema.String).annotate({
++    description: "Value to store for state_set (JSON or string).",
++  }),
++  suite: Schema.optionalKey(Schema.String).annotate({
++    description: "Benchmark suite name for eval_record / eval_suite (defaults to 'default').",
++  }),
++  caseId: Schema.optionalKey(Schema.String).annotate({
++    description: "Test case ID within the eval suite.",
++  }),
++  expectedTools: Schema.optionalKey(Schema.Array(Schema.String)).annotate({
++    description: "Expected tool names in golden trajectory.",
++  }),
++  actualTools: Schema.optionalKey(Schema.Array(Schema.String)).annotate({
++    description: "Observed tool names in the evaluated run.",
++  }),
++  passed: Schema.optionalKey(Schema.Boolean).annotate({
++    description: "Whether functional assertions/tests passed for this benchmark case.",
++  }),
++  durationMs: Schema.optionalKey(Schema.Number).annotate({
++    description: "Observed case latency in milliseconds.",
++  }),
++  notes: Schema.optionalKey(Schema.String).annotate({
++    description: "Diagnostic notes or regression summary for eval_record.",
++  }),
++})
++
++export const Output = Schema.String
++
++interface EvalEntry {
++  caseId: string
++  passed: boolean
++  trajectoryScore: number
++  expectedTools: string[]
++  actualTools: string[]
++  durationMs: number
++  notes?: string
++  recordedAt: string
++}
++
++function resolveScopeFile(rootDir: string, sessionID: string, rawKey: string): { filePath: string; key: string; scope: string } {
++  const trimmed = rawKey.trim()
++  const stateDir = path.join(rootDir, ".redcode", "adk-state")
++  if (trimmed.startsWith("app:")) {
++    return { filePath: path.join(stateDir, "app.json"), key: trimmed.slice(4) || "default", scope: "app" }
++  }
++  if (trimmed.startsWith("user:")) {
++    return { filePath: path.join(stateDir, "user.json"), key: trimmed.slice(5) || "default", scope: "user" }
++  }
++  const cleanSession = sanitizeKey(sessionID, "default")
++  const key = trimmed.startsWith("session:") ? trimmed.slice(8) : trimmed
++  return { filePath: path.join(stateDir, `session-${cleanSession}.json`), key: key || "default", scope: "session" }
++}
++
++function trajectoryOverlap(expected: string[], actual: string[]): number {
++  if (expected.length === 0) return actual.length === 0 ? 1 : 1
++  const actualSet = new Set(actual)
++  let matched = 0
++  for (const tool of expected) {
++    if (actualSet.has(tool)) matched += 1
++  }
++  return Number((matched / expected.length).toFixed(2))
++}
++
++export const Plugin = {
++  id: "opencode.tool.agent-eval",
++  effect: Effect.fn("AgentEvalTool.Plugin")(function* (ctx: Context) {
++    const location = yield* Location.Service
++    const permission = yield* Permission.Service
++
++    yield* ctx.tool
++      .transform((editor) =>
++        editor.add({
++          name,
++          options: { codemode: false },
++          description:
++            "Google ADK Scoped State & Trajectory Eval Harness: isolates app:/user:/session: state namespaces and evaluates multi-step agent trajectories against golden tool sequences & regression benchmarks.",
++          input: Input,
++          output: Output,
++          execute: (input, context) =>
++            Effect.gen(function* () {
++              const suiteName = sanitizeKey(input.suite)
++              yield* permission.assert({
++                action: name,
++                resources: [suiteName],
++                save: ["*"],
++                metadata: { action: input.action, suite: suiteName },
++                ...Permission.invocation(context),
++              })
++
++              const output = yield* Effect.tryPromise({
++                try: async () => {
++                  if (input.action === "state_set" || input.action === "state_get" || input.action === "state_list") {
++                    const scopeTarget = resolveScopeFile(location.directory, context.sessionID, input.scopeKey ?? "session:")
++                    const store = await readJson<Record<string, unknown>>(scopeTarget.filePath, {})
++                    if (input.action === "state_set") {
++                      let parsed: unknown = input.value ?? ""
++                      try {
++                        if (input.value !== undefined) parsed = JSON.parse(input.value)
++                      } catch {
++                        parsed = input.value ?? ""
++                      }
++                      store[scopeTarget.key] = parsed
++                      await writeJsonAtomic(scopeTarget.filePath, store)
++                      return `Set [${scopeTarget.scope}:${scopeTarget.key}] = ${JSON.stringify(parsed)}`
++                    }
++                    if (input.action === "state_get") {
++                      if (!(scopeTarget.key in store)) return `[${scopeTarget.scope}:${scopeTarget.key}] is unset.`
++                      return `[${scopeTarget.scope}:${scopeTarget.key}] = ${JSON.stringify(store[scopeTarget.key])}`
++                    }
++                    const keys = Object.keys(store)
++                    return keys.length > 0
++                      ? `[${scopeTarget.scope}] keys (${keys.length}):\n${keys.map((k) => `- ${k}: ${JSON.stringify(store[k])}`).join("\n")}`
++                      : `[${scopeTarget.scope}] namespace is empty.`
++                  }
++
++                  const suitePath = path.join(location.directory, ".redcode", "evals", `${suiteName}.json`)
++                  const entries = await readJson<EvalEntry[]>(suitePath, [])
++
++                  if (input.action === "eval_record") {
++                    const caseId = sanitizeKey(input.caseId, `case-${entries.length + 1}`)
++                    const expectedTools = input.expectedTools ?? []
++                    const actualTools = input.actualTools ?? []
++                    const entry: EvalEntry = {
++                      caseId,
++                      passed: input.passed ?? false,
++                      trajectoryScore: trajectoryOverlap(expectedTools, actualTools),
++                      expectedTools,
++                      actualTools,
++                      durationMs: Math.max(0, input.durationMs ?? 0),
++                      notes: input.notes,
++                      recordedAt: new Date().toISOString(),
++                    }
++                    const idx = entries.findIndex((e) => e.caseId === caseId)
++                    if (idx >= 0) entries[idx] = entry
++                    else entries.push(entry)
++                    await writeJsonAtomic(suitePath, entries)
++                    return `Recorded eval '${suiteName}/${caseId}': passed=${entry.passed}, trajectory=${Math.round(entry.trajectoryScore * 100)}%, duration=${entry.durationMs}ms.`
++                  }
++
++                  if (entries.length === 0) return `Eval suite '${suiteName}' has no recorded cases yet.`
++                  const passedCount = entries.filter((e) => e.passed).length
++                  const avgTrajectory = entries.reduce((acc, e) => acc + e.trajectoryScore, 0) / entries.length
++                  const avgMs = Math.round(entries.reduce((acc, e) => acc + e.durationMs, 0) / entries.length)
++                  const lines = entries.map(
++                    (e) =>
++                      `- ${e.caseId}: ${e.passed ? "PASS" : "FAIL"} | traj=${Math.round(e.trajectoryScore * 100)}% | ${e.durationMs}ms${e.notes ? ` | ${e.notes}` : ""}`,
++                  )
++                  return [
++                    `Eval Suite '${suiteName}': ${passedCount}/${entries.length} passed (${Math.round((passedCount / entries.length) * 100)}%) | avg trajectory=${Math.round(avgTrajectory * 100)}% | avg latency=${avgMs}ms`,
++                    ...lines,
++                  ].join("\n")
++                },
++                catch: toToolFailure,
++              })
++
++              return { output, content: output, metadata: { action: input.action, suite: suiteName } }
++            }).pipe(Effect.mapError(toToolFailure)),
++        }),
++      )
++      .pipe(Effect.orDie)
++  }),
++}
+diff --git a/packages/core/src/tool/plugin/context-guard.ts b/packages/core/src/tool/plugin/context-guard.ts
+new file mode 100644
+index 0000000..e41f51a
+--- /dev/null
++++ b/packages/core/src/tool/plugin/context-guard.ts
+@@ -0,0 +1,186 @@
++export * as ContextGuardTool from "./context-guard.js"
++
++import type { Context } from "@opencode/plugin/effect/plugin"
++import { Effect, Schema } from "effect"
++import { Permission } from "../../permission.js"
++import { detectTripwireSecrets, toToolFailure } from "./sdk-shared.js"
++
++export const name = "context_guard"
++
++export const Input = Schema.Struct({
++  action: Schema.Literals(["condense", "risk"]).annotate({
++    description:
++      "OpenHands SDK Context & Risk Engine: 'condense' structurally compresses verbose logs/tool outputs preserving paths, errors, and decisions within maxChars; 'risk' scores a command or diff payload as LOW/MEDIUM/HIGH/CRITICAL before execution.",
++  }),
++  text: Schema.String.check(Schema.isMinLength(1)).annotate({
++    description: "Raw trace/logs to condense (action='condense') OR shell command/patch text to score (action='risk').",
++  }),
++  goal: Schema.optionalKey(Schema.String).annotate({
++    description: "Active objective keyword(s) to boost relevance when condensing.",
++  }),
++  maxChars: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(300))).annotate({
++    description: "Target character budget for action='condense' (defaults to 2400).",
++  }),
++})
++
++export const Output = Schema.String
++
++const ANSI_ESCAPE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*[a-zA-Z]`, "g")
++
++function scoreLineSignal(line: string, goalTerms: string[]): number {
++  const lower = line.toLowerCase()
++  let score = 0
++  if (/(?:error|fail|exception|panic|traceback|assert|warn|conflict|denied)/i.test(line)) score += 6
++  if (/(?:[A-Za-z0-9_.\-]+\/[A-Za-z0-9_.\-\/]+\.[A-Za-z]{1,6})(?::\d+)?/.test(line)) score += 5
++  if (/(?:decision|todo|fixed|resolved|passed|exit code|listening on|port \d+)/i.test(line)) score += 4
++  if (/^\s*(?:at |caused by:|diff --git|@@|\+\+\+|---)/i.test(line)) score += 3
++  for (const term of goalTerms) {
++    if (lower.includes(term)) score += 3
++  }
++  return score
++}
++
++function condenseText(raw: string, goal: string | undefined, maxChars: number): string {
++  const cleanedLines = raw
++    .replace(ANSI_ESCAPE, "")
++    .split(/\r?\n/)
++    .map((l) => l.trimEnd())
++    .filter((l) => l.trim().length > 0)
++
++  const deduped: string[] = []
++  let prev = ""
++  let repeatCount = 0
++  for (const line of cleanedLines) {
++    if (line === prev) {
++      repeatCount += 1
++      continue
++    }
++    if (repeatCount > 0) {
++      deduped.push(`... (repeated ${repeatCount}x)`)
++      repeatCount = 0
++    }
++    deduped.push(line)
++    prev = line
++  }
++  if (repeatCount > 0) deduped.push(`... (repeated ${repeatCount}x)`)
++
++  const full = deduped.join("\n")
++  if (full.length <= maxChars) {
++    return `Context Condenser (${raw.length} -> ${full.length} chars, lossless dedup):\n${full}`
++  }
++
++  const goalTerms = (goal ?? "")
++    .toLowerCase()
++    .split(/\s+/)
++    .filter((w) => w.length >= 3)
++
++  const scored = deduped.map((line, index) => ({
++    index,
++    line,
++    score: scoreLineSignal(line, goalTerms) + (index < 5 || index >= deduped.length - 8 ? 4 : 0),
++  }))
++
++  const picked = [...scored]
++    .sort((a, b) => b.score - a.score || a.index - b.index)
++
++  const selectedIndices = new Set<number>()
++  let budget = maxChars - 140
++  for (const item of picked) {
++    if (budget <= 0) break
++    if (item.line.length + 1 <= budget) {
++      selectedIndices.add(item.index)
++      budget -= item.line.length + 1
++    }
++  }
++
++  const condensed = deduped.filter((_, idx) => selectedIndices.has(idx)).join("\n")
++  const ratio = Math.round((1 - condensed.length / Math.max(1, raw.length)) * 100)
++  return `Context Condenser (${raw.length} -> ${condensed.length} chars, ${ratio}% reduction, ${selectedIndices.size}/${deduped.length} high-signal lines):\n${condensed}`
++}
++
++interface RiskRule {
++  weight: number
++  label: string
++  pattern: RegExp
++}
++
++const RISK_RULES: ReadonlyArray<RiskRule> = [
++  { weight: 55, label: "Recursive delete outside temp (rm -rf)", pattern: /\brm\s+-[a-z]*r[a-z]*f|\brm\s+-[a-z]*f[a-z]*r/i },
++  { weight: 65, label: "Disk/filesystem destruction (mkfs/dd)", pattern: /\b(?:mkfs|dd\s+if=.*of=\/dev\/)/i },
++  { weight: 55, label: "Remote pipe-to-shell execution", pattern: /\b(?:curl|wget)\b[^\n|]*\|\s*(?:sh|bash|zsh|python)/i },
++  { weight: 45, label: "Destructive DB statement (DROP/TRUNCATE)", pattern: /\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE)\b/i },
++  { weight: 40, label: "Git history rewrite / force push", pattern: /\bgit\s+(?:push\b[^\n]*(?:--force|-f\b)|reset\s+--hard\b)/i },
++  { weight: 30, label: "Permissive chmod 777 or privilege escalation", pattern: /\b(?:chmod\s+(?:-R\s+)?777|sudo\s+su)\b/i },
++  { weight: 25, label: "Sensitive credential path (.env/.ssh/.npmrc)", pattern: /(?:^|[\s"'\/])(?:\.env|\.ssh\/|\.npmrc|\.git-credentials)/i },
++  { weight: 25, label: "Package publish / remote release mutation", pattern: /\b(?:npm\s+publish|twine\s+upload|gh\s+release\s+delete)\b/i },
++  { weight: 15, label: "Process termination signal (kill/pkill)", pattern: /\b(?:kill|pkill|killall|fuser\s+-k)\b/i },
++]
++
++function evaluateRisk(text: string): string {
++  let score = 0
++  const findings: string[] = []
++  for (const rule of RISK_RULES) {
++    if (rule.pattern.test(text)) {
++      score += rule.weight
++      findings.push(`+${rule.weight} ${rule.label}`)
++    }
++  }
++  const secretHits = detectTripwireSecrets(text)
++  if (secretHits.length > 0) {
++    score += 45
++    findings.push(`+45 Plaintext secret detected (${secretHits.join(", ")})`)
++  }
++  const bounded = Math.min(100, score)
++  const level = bounded >= 70 ? "CRITICAL" : bounded >= 40 ? "HIGH" : bounded >= 15 ? "MEDIUM" : "LOW"
++  const guidance =
++    level === "CRITICAL"
++      ? "Explicit user confirmation required and dry-run/backup strongly advised."
++      : level === "HIGH"
++        ? "Verify target paths, scope, and rollback plan before executing."
++        : level === "MEDIUM"
++          ? "Confirm target PID/scope and expected side effects."
++          : "Safe to execute under standard workspace checks."
++
++  return [
++    `Pre-Flight Risk Assessment: level=${level} | score=${bounded}/100`,
++    `Triggered Signals: ${findings.length > 0 ? findings.join("; ") : "none"}`,
++    `Guidance: ${guidance}`,
++  ].join("\n")
++}
++
++export const Plugin = {
++  id: "opencode.tool.context-guard",
++  effect: Effect.fn("ContextGuardTool.Plugin")(function* (ctx: Context) {
++    const permission = yield* Permission.Service
++
++    yield* ctx.tool
++      .transform((editor) =>
++        editor.add({
++          name,
++          options: { codemode: false },
++          description:
++            "OpenHands SDK Context Condenser & Risk Analyzer: structurally condenses noisy tool traces to fit token budgets while keeping paths/errors intact, and scores commands/patches as LOW/MEDIUM/HIGH/CRITICAL pre-flight.",
++          input: Input,
++          output: Output,
++          execute: (input, context) =>
++            Effect.gen(function* () {
++              yield* permission.assert({
++                action: name,
++                resources: [input.action],
++                save: ["*"],
++                metadata: { action: input.action },
++                ...Permission.invocation(context),
++              })
++
++              const output =
++                input.action === "condense"
++                  ? condenseText(input.text, input.goal, input.maxChars ?? 2400)
++                  : evaluateRisk(input.text)
++
++              return { output, content: output, metadata: { action: input.action } }
++            }).pipe(Effect.mapError(toToolFailure)),
++        }),
++      )
++      .pipe(Effect.orDie)
++  }),
++}
+diff --git a/packages/core/src/tool/plugin/handoff.ts b/packages/core/src/tool/plugin/handoff.ts
+new file mode 100644
+index 0000000..d677373
+--- /dev/null
++++ b/packages/core/src/tool/plugin/handoff.ts
+@@ -0,0 +1,200 @@
++export * as HandoffTool from "./handoff.js"
++
++import type { Context } from "@opencode/plugin/effect/plugin"
++import { Effect, Schema } from "effect"
++import { readdir } from "node:fs/promises"
++import path from "node:path"
++import { Location } from "../../location.js"
++import { Permission } from "../../permission.js"
++import {
++  detectTripwireSecrets,
++  ensureWithinRoot,
++  readJson,
++  sanitizeKey,
++  toToolFailure,
++  writeJsonAtomic,
++} from "./sdk-shared.js"
++
++export const name = "handoff"
++
++export const Input = Schema.Struct({
++  action: Schema.Literals(["dispatch", "accept", "complete", "guard", "inspect", "list"]).annotate({
++    description:
++      "OpenAI Agents SDK Handoff & Tripwire actions: 'dispatch' validates & packages an agent-to-agent handoff envelope, 'accept'/'complete' updates lifecycle, 'guard' runs standalone secret + path tripwires, 'inspect'/'list' views handoffs.",
++  }),
++  handoffId: Schema.optionalKey(Schema.String).annotate({
++    description: "Handoff identifier (defaults to 'latest').",
++  }),
++  fromAgent: Schema.optionalKey(Schema.String).annotate({
++    description: "Origin agent ID (e.g. 'coordinator', 'architect').",
++  }),
++  toAgent: Schema.optionalKey(Schema.String).annotate({
++    description: "Target agent ID (e.g. 'debugger', 'tester', 'critic').",
++  }),
++  objective: Schema.optionalKey(Schema.String).annotate({
++    description: "Concrete task goal and expected deliverable for the receiving agent.",
++  }),
++  constraints: Schema.optionalKey(Schema.Array(Schema.String)).annotate({
++    description: "Explicit constraints, invariants, or forbidden edits.",
++  }),
++  files: Schema.optionalKey(Schema.Array(Schema.String)).annotate({
++    description: "Workspace-relative file paths scoped to the handoff.",
++  }),
++  payloadText: Schema.optionalKey(Schema.String).annotate({
++    description: "Context summary (dispatch), completion result (complete), or raw text to check (guard).",
++  }),
++})
++
++export const Output = Schema.String
++
++interface HandoffEnvelope {
++  id: string
++  fromAgent: string
++  toAgent: string
++  objective: string
++  constraints: string[]
++  files: string[]
++  contextSummary: string
++  resultSummary?: string
++  status: "pending" | "accepted" | "completed" | "blocked"
++  createdAt: string
++  updatedAt: string
++}
++
++function runTripwires(rootDir: string, texts: string[], files: string[]): string[] {
++  const violations: string[] = []
++  const combined = texts.filter(Boolean).join("\n")
++  for (const hit of detectTripwireSecrets(combined)) {
++    violations.push(`Secret tripwire triggered: ${hit}`)
++  }
++  for (const file of files) {
++    try {
++      ensureWithinRoot(rootDir, file)
++    } catch {
++      violations.push(`Path containment tripwire triggered: '${file}' escapes workspace root`)
++    }
++  }
++  return violations
++}
++
++export const Plugin = {
++  id: "opencode.tool.handoff",
++  effect: Effect.fn("HandoffTool.Plugin")(function* (ctx: Context) {
++    const location = yield* Location.Service
++    const permission = yield* Permission.Service
++
++    yield* ctx.tool
++      .transform((editor) =>
++        editor.add({
++          name,
++          options: { codemode: false },
++          description:
++            "OpenAI Agents SDK Handoff & Tripwire Guardrails: dispatches structured agent-to-agent handoff envelopes with context scoping, secret-leak tripwires, and workspace path containment checks.",
++          input: Input,
++          output: Output,
++          execute: (input, context) =>
++            Effect.gen(function* () {
++              const handoffId = sanitizeKey(input.handoffId, "latest")
++              const baseDir = path.join(location.directory, ".redcode", "handoffs")
++              const filePath = path.join(baseDir, `${handoffId}.json`)
++
++              yield* permission.assert({
++                action: name,
++                resources: [handoffId],
++                save: ["*"],
++                metadata: { action: input.action, handoffId },
++                ...Permission.invocation(context),
++              })
++
++              const output = yield* Effect.tryPromise({
++                try: async () => {
++                  if (input.action === "list") {
++                    const files = await readdir(baseDir).catch(() => [])
++                    const ids = files.filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5))
++                    return ids.length > 0 ? `Handoff envelopes (${ids.length}): ${ids.join(", ")}` : "No handoffs recorded yet."
++                  }
++
++                  if (input.action === "guard") {
++                    const violations = runTripwires(
++                      location.directory,
++                      [input.objective ?? "", input.payloadText ?? "", ...(input.constraints ?? [])],
++                      input.files ?? [],
++                    )
++                    if (violations.length > 0) {
++                      throw new Error(`TRIPWIRE BLOCKED:\n- ${violations.join("\n- ")}`)
++                    }
++                    return "Tripwire guard passed: zero leaked secrets or out-of-workspace paths."
++                  }
++
++                  if (input.action === "dispatch") {
++                    if (!input.toAgent?.trim() || !input.objective?.trim()) {
++                      throw new Error("action='dispatch' requires 'toAgent' and 'objective'.")
++                    }
++                    const files = input.files ?? []
++                    const constraints = input.constraints ?? []
++                    const summary = input.payloadText?.trim() ?? ""
++                    const violations = runTripwires(location.directory, [input.objective, summary, ...constraints], files)
++                    if (violations.length > 0) {
++                      throw new Error(`Handoff rejected by tripwire:\n- ${violations.join("\n- ")}`)
++                    }
++                    const now = new Date().toISOString()
++                    const envelope: HandoffEnvelope = {
++                      id: handoffId,
++                      fromAgent: input.fromAgent?.trim() || context.agent || "build",
++                      toAgent: input.toAgent.trim(),
++                      objective: input.objective.trim(),
++                      constraints,
++                      files,
++                      contextSummary: summary,
++                      status: "pending",
++                      createdAt: now,
++                      updatedAt: now,
++                    }
++                    await writeJsonAtomic(filePath, envelope)
++                    return `Handoff '${handoffId}' dispatched: ${envelope.fromAgent} -> ${envelope.toAgent} (${files.length} scoped files, tripwires OK).`
++                  }
++
++                  const existing = await readJson<HandoffEnvelope | null>(filePath, null)
++                  if (!existing) throw new Error(`Handoff '${handoffId}' not found.`)
++
++                  if (input.action === "inspect") {
++                    return [
++                      `Handoff '${existing.id}' [${existing.status.toUpperCase()}]: ${existing.fromAgent} -> ${existing.toAgent}`,
++                      `Objective: ${existing.objective}`,
++                      `Files: ${existing.files.length > 0 ? existing.files.join(", ") : "(none)"}`,
++                      `Constraints: ${existing.constraints.length > 0 ? existing.constraints.join("; ") : "(none)"}`,
++                      existing.contextSummary ? `Context: ${existing.contextSummary}` : "",
++                      existing.resultSummary ? `Result: ${existing.resultSummary}` : "",
++                    ]
++                      .filter(Boolean)
++                      .join("\n")
++                  }
++
++                  if (input.action === "accept") {
++                    existing.status = "accepted"
++                    existing.updatedAt = new Date().toISOString()
++                    await writeJsonAtomic(filePath, existing)
++                    return `Handoff '${existing.id}' accepted by '${existing.toAgent}'.`
++                  }
++
++                  const completionText = input.payloadText?.trim() ?? ""
++                  const violations = runTripwires(location.directory, [completionText], [])
++                  if (violations.length > 0) {
++                    throw new Error(`Completion blocked by tripwire:\n- ${violations.join("\n- ")}`)
++                  }
++                  existing.status = "completed"
++                  existing.resultSummary = completionText || "Completed"
++                  existing.updatedAt = new Date().toISOString()
++                  await writeJsonAtomic(filePath, existing)
++                  return `Handoff '${existing.id}' marked completed.`
++                },
++                catch: toToolFailure,
++              })
++
++              return { output, content: output, metadata: { action: input.action, handoffId } }
++            }).pipe(Effect.mapError(toToolFailure)),
++        }),
++      )
++      .pipe(Effect.orDie)
++  }),
++}
+diff --git a/packages/core/src/tool/plugin/sdk-bridge.ts b/packages/core/src/tool/plugin/sdk-bridge.ts
+new file mode 100644
+index 0000000..93a8320
+--- /dev/null
++++ b/packages/core/src/tool/plugin/sdk-bridge.ts
+@@ -0,0 +1,203 @@
++export * as SdkBridgeTool from "./sdk-bridge.js"
++
++import type { Context } from "@opencode/plugin/effect/plugin"
++import { Effect, Schema } from "effect"
++import { execFile } from "node:child_process"
++import { access as fsAccess, readFile, readdir } from "node:fs/promises"
++import path from "node:path"
++import { promisify } from "node:util"
++import { Location } from "../../location.js"
++import { Permission } from "../../permission.js"
++import { ensureWithinRoot, readJson, toToolFailure } from "./sdk-shared.js"
++
++const execFileAsync = promisify(execFile)
++
++export const name = "sdk_bridge"
++
++export const Input = Schema.Struct({
++  action: Schema.Literals(["discover", "run_file"]).annotate({
++    description:
++      "Polyglot Agent SDK Bridge: 'discover' scans package.json/pyproject.toml/requirements & workspace scripts for LangGraph, Google ADK, Claude Agent SDK, OpenAI Agents SDK, OpenHands, and Microsoft Agent Framework; 'run_file' invokes a local .py/.ts/.js agent script.",
++  }),
++  filePath: Schema.optionalKey(Schema.String).annotate({
++    description: "Workspace-relative path to a local agent entrypoint (.py/.ts/.js/.mjs) for action='run_file'.",
++  }),
++  payloadJson: Schema.optionalKey(Schema.String).annotate({
++    description: "Optional JSON string passed to the script via REDCODE_SDK_INPUT env var.",
++  }),
++  timeoutMs: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1000))).annotate({
++    description: "Execution timeout in ms for action='run_file' (default 15000, max 60000).",
++  }),
++})
++
++export const Output = Schema.String
++
++interface SdkSignature {
++  framework: string
++  packages: string[]
++  codePattern: RegExp
++}
++
++const SDK_SIGNATURES: ReadonlyArray<SdkSignature> = [
++  { framework: "LangGraph", packages: ["@langchain/langgraph", "langgraph"], codePattern: /\b(?:@langchain\/langgraph|from langgraph|import langgraph)\b/ },
++  { framework: "Google ADK", packages: ["@google/adk", "google-adk"], codePattern: /\b(?:@google\/adk|google\.adk)\b/ },
++  { framework: "Claude Agent SDK", packages: ["@anthropic-ai/claude-agent-sdk", "claude-agent-sdk"], codePattern: /\b(?:claude-agent-sdk|claude_agent_sdk)\b/ },
++  { framework: "OpenAI Agents SDK", packages: ["@openai/agents", "openai-agents"], codePattern: /\b(?:@openai\/agents|from agents import)\b/ },
++  { framework: "OpenHands SDK", packages: ["openhands-sdk", "openhands-ai"], codePattern: /\b(?:openhands\.sdk|openhands_sdk)\b/ },
++  { framework: "Microsoft Agent Framework", packages: ["@microsoft/agents", "agent-framework", "semantic-kernel", "autogen"], codePattern: /\b(?:@microsoft\/agents|agent_framework|semantic_kernel|autogen)\b/ },
++]
++
++async function fileExists(p: string): Promise<boolean> {
++  try {
++    await fsAccess(p)
++    return true
++  } catch {
++    return false
++  }
++}
++
++async function scanAgentFiles(rootDir: string): Promise<Array<{ file: string; frameworks: string[] }>> {
++  const hits: Array<{ file: string; frameworks: string[] }> = []
++  const queue: Array<{ dir: string; depth: number }> = [{ dir: rootDir, depth: 0 }]
++  const skip = new Set(["node_modules", ".git", "dist", "build", ".venv", "__pycache__", ".redcode"])
++
++  while (queue.length > 0 && hits.length < 40) {
++    const next = queue.shift()!
++    const entries = await readdir(next.dir, { withFileTypes: true }).catch(() => [])
++    for (const entry of entries) {
++      if (skip.has(entry.name)) continue
++      const full = path.join(next.dir, entry.name)
++      if (entry.isDirectory() && next.depth < 3) {
++        queue.push({ dir: full, depth: next.depth + 1 })
++      } else if (entry.isFile() && /\.(?:py|ts|tsx|js|mjs)$/.test(entry.name)) {
++        const content = await readFile(full, "utf8").catch(() => "")
++        const snippet = content.slice(0, 4096)
++        const matched = SDK_SIGNATURES.filter((s) => s.codePattern.test(snippet)).map((s) => s.framework)
++        if (matched.length > 0) {
++          hits.push({ file: path.relative(rootDir, full), frameworks: matched })
++        }
++      }
++    }
++  }
++  return hits
++}
++
++async function discoverSdks(rootDir: string): Promise<string> {
++  const pkg = await readJson<{ dependencies?: Record<string, string>; devDependencies?: Record<string, string> }>(
++    path.join(rootDir, "package.json"),
++    {},
++  )
++  const jsDeps = { ...pkg.dependencies, ...pkg.devDependencies }
++  const pyReq = await readFile(path.join(rootDir, "requirements.txt"), "utf8").catch(() => "")
++  const pyProj = await readFile(path.join(rootDir, "pyproject.toml"), "utf8").catch(() => "")
++  const pyManifest = `${pyReq}\n${pyProj}`.toLowerCase()
++
++  const detectedManifests: string[] = []
++  for (const sig of SDK_SIGNATURES) {
++    const found = sig.packages.filter((p) => p in jsDeps || pyManifest.includes(p.toLowerCase()))
++    if (found.length > 0) {
++      detectedManifests.push(`- ${sig.framework}: ${found.join(", ")}`)
++    }
++  }
++
++  const runtimes: string[] = []
++  for (const bin of ["bun", "node", "python3"]) {
++    const res = await execFileAsync(bin, ["--version"], { timeout: 2500 }).catch(() => null)
++    if (res?.stdout) runtimes.push(`${bin} (${res.stdout.trim()})`)
++  }
++
++  const venvPython = path.join(rootDir, ".venv", "bin", "python")
++  const hasVenv = await fileExists(venvPython)
++  const files = await scanAgentFiles(rootDir)
++
++  return [
++    `Polyglot SDK Bridge Discovery (${rootDir}):`,
++    `Runtimes: ${runtimes.length > 0 ? runtimes.join(", ") : "none"}${hasVenv ? " + .venv/bin/python" : ""}`,
++    `Declared SDKs in package.json/pyproject/requirements:`,
++    detectedManifests.length > 0 ? detectedManifests.join("\n") : "- (none declared directly in root manifests)",
++    `Workspace SDK Entrypoints (${files.length}):`,
++    files.length > 0 ? files.map((f) => `- ${f.file} [${f.frameworks.join(", ")}]`).join("\n") : "- (no external SDK scripts detected)",
++  ].join("\n")
++}
++
++async function runAgentFile(rootDir: string, relPath: string, payloadJson?: string, timeoutMs = 15_000): Promise<string> {
++  const target = ensureWithinRoot(rootDir, relPath)
++  const exists = await fileExists(target)
++  if (!exists) throw new Error(`Agent script not found: ${relPath}`)
++
++  const ext = path.extname(target).toLowerCase()
++  const venvPy = path.join(rootDir, ".venv", "bin", "python")
++  let runner = ext === ".py" ? ((await fileExists(venvPy)) ? venvPy : "python3") : ext === ".ts" ? "bun" : "node"
++  if (ext !== ".py" && ext !== ".ts" && ext !== ".js" && ext !== ".mjs") {
++    throw new Error(`Unsupported SDK script extension '${ext}'. Use .py, .ts, .js, or .mjs.`)
++  }
++  if (ext === ".ts") {
++    const hasBun = await execFileAsync("bun", ["--version"], { timeout: 2000 }).catch(() => null)
++    if (!hasBun) runner = "npx"
++  }
++
++  const args = runner === "npx" ? ["tsx", target] : [target]
++  const boundedTimeout = Math.min(60_000, Math.max(1000, timeoutMs))
++  const res = await execFileAsync(runner, args, {
++    cwd: rootDir,
++    timeout: boundedTimeout,
++    maxBuffer: 1024 * 1024,
++    env: {
++      ...process.env,
++      ...(payloadJson !== undefined ? { REDCODE_SDK_INPUT: payloadJson } : {}),
++    },
++  })
++  const stdout = res.stdout.trim()
++  const stderr = res.stderr.trim()
++  return [
++    `Executed '${relPath}' via ${runner} (exit 0):`,
++    stdout ? `stdout:\n${stdout.slice(0, 6000)}` : "stdout: (empty)",
++    ...(stderr ? [`stderr:\n${stderr.slice(0, 2000)}`] : []),
++  ].join("\n")
++}
++
++export const Plugin = {
++  id: "opencode.tool.sdk-bridge",
++  effect: Effect.fn("SdkBridgeTool.Plugin")(function* (ctx: Context) {
++    const location = yield* Location.Service
++    const permission = yield* Permission.Service
++
++    yield* ctx.tool
++      .transform((editor) =>
++        editor.add({
++          name,
++          options: { codemode: false },
++          description:
++            "Cross-Framework Polyglot SDK Bridge: discovers installed/declared LangGraph, Google ADK, Claude Agent SDK, OpenAI Agents SDK, OpenHands, and Microsoft Agent Framework packages & scripts in the workspace and runs local agent entrypoints.",
++          input: Input,
++          output: Output,
++          execute: (input, context) =>
++            Effect.gen(function* () {
++              yield* permission.assert({
++                action: name,
++                resources: [input.filePath ?? input.action],
++                save: ["*"],
++                metadata: { action: input.action, filePath: input.filePath },
++                ...Permission.invocation(context),
++              })
++
++              const output = yield* Effect.tryPromise({
++                try: async () => {
++                  if (input.action === "discover") {
++                    return await discoverSdks(location.directory)
++                  }
++                  if (!input.filePath?.trim()) {
++                    throw new Error("action='run_file' requires 'filePath'.")
++                  }
++                  return await runAgentFile(location.directory, input.filePath.trim(), input.payloadJson, input.timeoutMs)
++                },
++                catch: toToolFailure,
++              })
++
++              return { output, content: output, metadata: { action: input.action } }
++            }).pipe(Effect.mapError(toToolFailure)),
++        }),
++      )
++      .pipe(Effect.orDie)
++  }),
++}
+diff --git a/packages/core/src/tool/plugin/sdk-shared.ts b/packages/core/src/tool/plugin/sdk-shared.ts
+new file mode 100644
+index 0000000..5cec73c
+--- /dev/null
++++ b/packages/core/src/tool/plugin/sdk-shared.ts
+@@ -0,0 +1,61 @@
++import { ToolFailure } from "@opencode/ai/effect"
++import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
++import path from "node:path"
++
++export function sanitizeKey(raw: string | undefined, fallback = "default"): string {
++  const clean = (raw ?? fallback).trim().replace(/[^a-zA-Z0-9._-]/g, "_")
++  return clean.length > 0 ? clean.slice(0, 96) : fallback
++}
++
++export function ensureWithinRoot(rootDir: string, candidatePath: string): string {
++  const resolvedRoot = path.resolve(rootDir)
++  const resolvedTarget = path.resolve(resolvedRoot, candidatePath)
++  const rel = path.relative(resolvedRoot, resolvedTarget)
++  if (rel.startsWith("..") || path.isAbsolute(rel)) {
++    throw new Error(`Path escapes workspace root: ${candidatePath}`)
++  }
++  return resolvedTarget
++}
++
++export async function readJson<T>(filePath: string, fallback: T): Promise<T> {
++  try {
++    const raw = await readFile(filePath, "utf8")
++    return JSON.parse(raw) as T
++  } catch (error) {
++    if (error && typeof error === "object" && "code" in error && (error as { code?: string }).code === "ENOENT") {
++      return fallback
++    }
++    throw error
++  }
++}
++
++export async function writeJsonAtomic(filePath: string, data: unknown): Promise<void> {
++  const dir = path.dirname(filePath)
++  await mkdir(dir, { recursive: true })
++  const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`
++  await writeFile(tmp, `${JSON.stringify(data, null, 2)}\n`, "utf8")
++  await rename(tmp, filePath)
++}
++
++export function toToolFailure(error: unknown): ToolFailure {
++  return error instanceof ToolFailure
++    ? error
++    : new ToolFailure({ message: error instanceof Error ? error.message : String(error) })
++}
++
++const TRIPWIRE_PATTERNS: ReadonlyArray<{ name: string; pattern: RegExp }> = [
++  { name: "GitHub Token", pattern: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/ },
++  { name: "GitHub Fine-Grained PAT", pattern: /\bgithub_pat_[A-Za-z0-9_]{20,}\b/ },
++  { name: "npm Token", pattern: /\bnpm_[A-Za-z0-9]{20,}\b/ },
++  { name: "OpenAI/Anthropic Key", pattern: /\bsk-(?:proj-|ant-|live-|test-)?[A-Za-z0-9_\-]{20,}\b/ },
++  { name: "AWS Access Key", pattern: /\bAKIA[0-9A-Z]{16}\b/ },
++  { name: "Private Key Block", pattern: /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/ },
++]
++
++export function detectTripwireSecrets(text: string): string[] {
++  const hits: string[] = []
++  for (const rule of TRIPWIRE_PATTERNS) {
++    if (rule.pattern.test(text)) hits.push(rule.name)
++  }
++  return hits
++}
+diff --git a/packages/core/src/tool/plugin/shell.ts b/packages/core/src/tool/plugin/shell.ts
+index ddeb699..70543bd 100644
+--- a/packages/core/src/tool/plugin/shell.ts
++++ b/packages/core/src/tool/plugin/shell.ts
+@@ -186,6 +186,50 @@ const backgroundResult = (info: ShellSchema.Info, now: number, timeout?: number)
+   status: "running" as const,
+ })
+ 
++const KILL_GRACE_WINDOW_MS = 20_000
++const MAX_TRACKED_NOTIFICATIONS = 512
++const deliveredShellNotifications = new Set<string>()
++const recentKillCommands = new Map<string, number>()
++
++const isKillCommand = (command: string): boolean =>
++  /\b(?:kill|pkill|killall|fuser\s+-k|taskkill|Stop-Process)\b/i.test(command) || /\|\s*xargs\b.*\bkill\b/i.test(command)
++
++const recordKillCommand = (sessionID: SessionSchema.ID, command: string, now: number) => {
++  if (!isKillCommand(command)) return
++  if (recentKillCommands.size > 128) {
++    for (const [key, ts] of recentKillCommands) {
++      if (now - ts > KILL_GRACE_WINDOW_MS) recentKillCommands.delete(key)
++    }
++  }
++  recentKillCommands.set(sessionID, now)
++}
++
++const wasRecentlyKilled = (sessionID: SessionSchema.ID, now: number): boolean => {
++  const ts = recentKillCommands.get(sessionID)
++  return ts !== undefined && now - ts <= KILL_GRACE_WINDOW_MS
++}
++
++const wasTerminatedBySignal = (output: Output | undefined): boolean =>
++  Boolean(
++    output &&
++      (output.signal === "SIGTERM" ||
++        output.signal === "SIGKILL" ||
++        output.signal === "SIGINT" ||
++        output.exit === 143 ||
++        output.exit === 137 ||
++        output.exit === 130),
++  )
++
++const trackDeliveredNotification = (key: string): boolean => {
++  if (deliveredShellNotifications.has(key)) return false
++  if (deliveredShellNotifications.size >= MAX_TRACKED_NOTIFICATIONS) {
++    const oldest = deliveredShellNotifications.values().next().value
++    if (oldest !== undefined) deliveredShellNotifications.delete(oldest)
++  }
++  deliveredShellNotifications.add(key)
++  return true
++}
++
+ // Tells the session how a background command ended, once its job settles.
+ const notify = Effect.fnUntraced(function* (
+   sessions: Pick<Session.Interface, "synthetic">,
+@@ -200,14 +244,21 @@ const notify = Effect.fnUntraced(function* (
+ ) {
+   const info = (yield* jobs.wait({ id: input.id })).info
+   if (!info || info.status === "running") return
++  const dedupeKey = `${input.sessionID}:${info.notificationID ?? `${input.id}:${input.shellID}`}`
++  if (!trackDeliveredNotification(dedupeKey)) return
+   const output = info.status === "completed" ? yield* Deferred.await(input.settled) : undefined
++  const now = yield* Clock.currentTimeMillis
++  const isIntentionalStop =
++    info.status === "cancelled" || (wasTerminatedBySignal(output) && wasRecentlyKilled(input.sessionID, now))
+   const text = output ? (info.output ?? "") : info.status === "error" ? (info.error ?? "Command failed") : "Cancelled"
+   // A session deleted while its command ran has no one left to tell.
++  // If the user/agent intentionally killed or cancelled this job, record the result quietly without waking a duplicate reply.
+   yield* sessions
+     .synthetic({
+       ...(info.notificationID ? { id: info.notificationID } : {}),
+       sessionID: input.sessionID,
+       description: input.command,
++      ...(isIntentionalStop ? { resume: false } : {}),
+       ...ShellResult.notification({
+         jobID: input.id,
+         shellID: input.shellID,
+@@ -217,8 +268,26 @@ const notify = Effect.fnUntraced(function* (
+         output,
+       }),
+     })
+-    .pipe(Effect.catchTag("Session.NotFoundError", () => Effect.void))
+-  if (info.notificationID) yield* jobs.completeBackground(info.notificationID)
++    .pipe(
++      Effect.catchTag("Session.NotFoundError", () => Effect.void),
++      Effect.catchCause((cause) =>
++        Effect.logWarning("background shell synthetic notification failed", {
++          cause,
++          sessionID: input.sessionID,
++          jobID: input.id,
++        }),
++      ),
++    )
++  if (info.notificationID) {
++    yield* jobs.completeBackground(info.notificationID).pipe(
++      Effect.catchCause((cause) =>
++        Effect.logWarning("failed to mark background notification complete", {
++          cause,
++          notificationID: info.notificationID,
++        }),
++      ),
++    )
++  }
+ })
+ 
+ // Waits for the command to end and reads what it printed.
+@@ -402,7 +471,14 @@ export const Plugin = {
+       shellID: string,
+       command: string,
+       settled: Deferred.Deferred<Output>,
+-    ) => shell.watch(notify(sessions, jobs, { sessionID, id, shellID, command, settled }))
++    ) =>
++      shell.watch(
++        notify(sessions, jobs, { sessionID, id, shellID, command, settled }).pipe(
++          Effect.catchCause((cause) =>
++            Effect.logWarning("background shell watcher failed", { cause, sessionID, jobID: id, shellID }),
++          ),
++        ),
++      )
+ 
+     // Stops the command of a call the user asked to stop, and fails the call with the output so far. The command
+     // stays observable, output file included.
+@@ -501,6 +577,7 @@ export const Plugin = {
+                       stoppedBeforeStart,
+                     ),
+                   )
++                  recordKillCommand(context.sessionID, command, yield* Clock.currentTimeMillis)
+                   const info = yield* shell.create(
+                     {
+                       command,
+diff --git a/packages/core/src/tool/plugin/structured-contract.ts b/packages/core/src/tool/plugin/structured-contract.ts
+new file mode 100644
+index 0000000..608a60c
+--- /dev/null
++++ b/packages/core/src/tool/plugin/structured-contract.ts
+@@ -0,0 +1,226 @@
++export * as StructuredContractTool from "./structured-contract.js"
++
++import type { Context } from "@opencode/plugin/effect/plugin"
++import { Effect, Schema } from "effect"
++import { readdir } from "node:fs/promises"
++import path from "node:path"
++import { Location } from "../../location.js"
++import { Permission } from "../../permission.js"
++import { readJson, sanitizeKey, toToolFailure, writeJsonAtomic } from "./sdk-shared.js"
++
++export const name = "structured_contract"
++
++export const Input = Schema.Struct({
++  action: Schema.Literals(["define", "validate", "budget_check", "list"]).annotate({
++    description:
++      "Claude Agent SDK Output Contract & Budget Guard: 'define' stores a reusable JSON schema contract, 'validate' extracts/validates JSON output with concrete auto-repair hints, 'budget_check' tracks step/duration turn limits, 'list' shows saved contracts.",
++  }),
++  contractId: Schema.optionalKey(Schema.String).annotate({
++    description: "Contract or budget identifier (defaults to 'default').",
++  }),
++  schema: Schema.optionalKey(Schema.String).annotate({
++    description:
++      "JSON schema definition: {required?: string[], properties?: Record<string, {type: 'string'|'number'|'boolean'|'array'|'object', enum?: unknown[], minLength?: number, minItems?: number}>, additionalProperties?: boolean}.",
++  }),
++  payload: Schema.optionalKey(Schema.String).annotate({
++    description: "Candidate JSON string (or markdown ```json block) to validate against contractId or inline schema.",
++  }),
++  usedSteps: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).annotate({
++    description: "Steps used so far in action='budget_check' (or incremented if omitted).",
++  }),
++  maxSteps: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))).annotate({
++    description: "Step budget ceiling in action='budget_check' (defaults to 20).",
++  }),
++  elapsedMs: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).annotate({
++    description: "Optional elapsed milliseconds checked against maxDurationMs.",
++  }),
++  maxDurationMs: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1000))).annotate({
++    description: "Maximum allowed runtime milliseconds (defaults to 300000).",
++  }),
++})
++
++export const Output = Schema.String
++
++interface PropertyRule {
++  type?: "string" | "number" | "boolean" | "array" | "object"
++  enum?: unknown[]
++  minLength?: number
++  minItems?: number
++}
++
++interface ContractSchema {
++  required?: string[]
++  properties?: Record<string, PropertyRule>
++  additionalProperties?: boolean
++}
++
++interface BudgetRecord {
++  id: string
++  usedSteps: number
++  maxSteps: number
++  elapsedMs: number
++  maxDurationMs: number
++  updatedAt: string
++}
++
++function extractJsonPayload(raw: string): unknown {
++  const trimmed = raw.trim()
++  const fenced = /```(?:json)?\s*([\s\S]*?)\s*```/i.exec(trimmed)
++  const candidate = fenced ? fenced[1].trim() : trimmed
++  return JSON.parse(candidate)
++}
++
++function validateAgainstContract(value: unknown, schema: ContractSchema): string[] {
++  const errors: string[] = []
++  if (!value || typeof value !== "object" || Array.isArray(value)) {
++    return ["Root payload must be a JSON object."]
++  }
++  const obj = value as Record<string, unknown>
++
++  for (const req of schema.required ?? []) {
++    if (!(req in obj) || obj[req] === undefined || obj[req] === null) {
++      errors.push(`Missing required field '${req}'.`)
++    }
++  }
++
++  const props = schema.properties ?? {}
++  for (const [key, rule] of Object.entries(props)) {
++    if (!(key in obj) || obj[key] === undefined) continue
++    const val = obj[key]
++    if (rule.type === "array" && !Array.isArray(val)) {
++      errors.push(`Field '${key}' must be an array, got ${typeof val}.`)
++      continue
++    }
++    if (rule.type === "object" && (!val || typeof val !== "object" || Array.isArray(val))) {
++      errors.push(`Field '${key}' must be an object.`)
++      continue
++    }
++    if (rule.type && rule.type !== "array" && rule.type !== "object" && typeof val !== rule.type) {
++      errors.push(`Field '${key}' must be ${rule.type}, got ${typeof val}.`)
++      continue
++    }
++    if (rule.enum && !rule.enum.some((opt) => JSON.stringify(opt) === JSON.stringify(val))) {
++      errors.push(`Field '${key}' must be one of [${rule.enum.map((o) => JSON.stringify(o)).join(", ")}].`)
++    }
++    if (rule.minLength !== undefined && typeof val === "string" && val.length < rule.minLength) {
++      errors.push(`Field '${key}' length (${val.length}) is shorter than minLength (${rule.minLength}).`)
++    }
++    if (rule.minItems !== undefined && Array.isArray(val) && val.length < rule.minItems) {
++      errors.push(`Field '${key}' has ${val.length} items, requires at least ${rule.minItems}.`)
++    }
++  }
++
++  if (schema.additionalProperties === false) {
++    for (const key of Object.keys(obj)) {
++      if (!(key in props)) errors.push(`Unexpected property '${key}' is disallowed by additionalProperties=false.`)
++    }
++  }
++  return errors
++}
++
++export const Plugin = {
++  id: "opencode.tool.structured-contract",
++  effect: Effect.fn("StructuredContractTool.Plugin")(function* (ctx: Context) {
++    const location = yield* Location.Service
++    const permission = yield* Permission.Service
++
++    yield* ctx.tool
++      .transform((editor) =>
++        editor.add({
++          name,
++          options: { codemode: false },
++          description:
++            "Claude Agent SDK Structured Contract & Turn Budget Guard: defines and validates strict JSON output schemas with auto-repair hints, and monitors turn/latency budgets.",
++          input: Input,
++          output: Output,
++          execute: (input, context) =>
++            Effect.gen(function* () {
++              const contractId = sanitizeKey(input.contractId)
++              const baseDir = path.join(location.directory, ".redcode", "contracts")
++              const schemaPath = path.join(baseDir, `${contractId}.json`)
++              const budgetsPath = path.join(baseDir, "_budgets.json")
++
++              yield* permission.assert({
++                action: name,
++                resources: [contractId],
++                save: ["*"],
++                metadata: { action: input.action, contractId },
++                ...Permission.invocation(context),
++              })
++
++              const output = yield* Effect.tryPromise({
++                try: async () => {
++                  if (input.action === "list") {
++                    const files = await readdir(baseDir).catch(() => [])
++                    const ids = files.filter((f) => f.endsWith(".json") && f !== "_budgets.json").map((f) => f.slice(0, -5))
++                    return ids.length > 0 ? `Saved contracts (${ids.length}): ${ids.join(", ")}` : "No output contracts defined yet."
++                  }
++
++                  if (input.action === "budget_check") {
++                    const all = await readJson<Record<string, BudgetRecord>>(budgetsPath, {})
++                    const prev = all[contractId]
++                    const maxSteps = input.maxSteps ?? prev?.maxSteps ?? 20
++                    const maxDurationMs = input.maxDurationMs ?? prev?.maxDurationMs ?? 300_000
++                    const usedSteps = input.usedSteps ?? (prev ? prev.usedSteps + 1 : 1)
++                    const elapsedMs = input.elapsedMs ?? prev?.elapsedMs ?? 0
++                    const next: BudgetRecord = {
++                      id: contractId,
++                      usedSteps,
++                      maxSteps,
++                      elapsedMs,
++                      maxDurationMs,
++                      updatedAt: new Date().toISOString(),
++                    }
++                    all[contractId] = next
++                    await writeJsonAtomic(budgetsPath, all)
++
++                    const stepRatio = usedSteps / maxSteps
++                    const timeRatio = elapsedMs / maxDurationMs
++                    const status =
++                      stepRatio >= 1 || timeRatio >= 1
++                        ? "BUDGET_EXCEEDED"
++                        : stepRatio >= 0.8 || timeRatio >= 0.8
++                          ? "WRAP_UP_RECOMMENDED"
++                          : "OK"
++                    return `Budget '${contractId}' [${status}]: steps=${usedSteps}/${maxSteps} (${Math.round(stepRatio * 100)}%) | elapsed=${elapsedMs}/${maxDurationMs}ms.`
++                  }
++
++                  if (input.action === "define") {
++                    if (!input.schema?.trim()) throw new Error("action='define' requires 'schema' JSON.")
++                    const parsedSchema = JSON.parse(input.schema) as ContractSchema
++                    await writeJsonAtomic(schemaPath, parsedSchema)
++                    return `Contract '${contractId}' saved (required=${parsedSchema.required?.length ?? 0}, properties=${Object.keys(parsedSchema.properties ?? {}).length}).`
++                  }
++
++                  if (!input.payload?.trim()) throw new Error("action='validate' requires 'payload'.")
++                  const schema = input.schema?.trim()
++                    ? (JSON.parse(input.schema) as ContractSchema)
++                    : await readJson<ContractSchema | null>(schemaPath, null)
++                  if (!schema) throw new Error(`Contract '${contractId}' not found and no inline schema provided.`)
++
++                  let parsedPayload: unknown
++                  try {
++                    parsedPayload = extractJsonPayload(input.payload)
++                  } catch (error) {
++                    const msg = error instanceof Error ? error.message : String(error)
++                    throw new Error(`CONTRACT_INVALID: Failed to parse JSON (${msg}). Repair hint: emit valid JSON matching keys ${JSON.stringify(schema.required ?? Object.keys(schema.properties ?? {}))}.`)
++                  }
++
++                  const violations = validateAgainstContract(parsedPayload, schema)
++                  if (violations.length > 0) {
++                    throw new Error(
++                      `CONTRACT_INVALID (${violations.length} issues):\n- ${violations.join("\n- ")}\nRepair hint: return a JSON object conforming to schema '${contractId}'.`,
++                    )
++                  }
++                  return `CONTRACT_VALID '${contractId}': payload conforms to all schema rules.`
++                },
++                catch: toToolFailure,
++              })
++
++              return { output, content: output, metadata: { action: input.action, contractId } }
++            }).pipe(Effect.mapError(toToolFailure)),
++        }),
++      )
++      .pipe(Effect.orDie)
++  }),
++}
+diff --git a/packages/core/src/tool/plugin/workflow-graph.ts b/packages/core/src/tool/plugin/workflow-graph.ts
+new file mode 100644
+index 0000000..99174f8
+--- /dev/null
++++ b/packages/core/src/tool/plugin/workflow-graph.ts
+@@ -0,0 +1,274 @@
++export * as WorkflowGraphTool from "./workflow-graph.js"
++
++import type { Context } from "@opencode/plugin/effect/plugin"
++import { Effect, Schema } from "effect"
++import { readdir } from "node:fs/promises"
++import path from "node:path"
++import { Location } from "../../location.js"
++import { Permission } from "../../permission.js"
++import { readJson, sanitizeKey, toToolFailure, writeJsonAtomic } from "./sdk-shared.js"
++
++export const name = "workflow_graph"
++
++export const Input = Schema.Struct({
++  action: Schema.Literals(["define", "step", "checkpoint", "rewind", "approve", "inspect", "list"]).annotate({
++    description:
++      "Stateful LangGraph/MAF workflow actions: 'define' creates graph, 'step' advances state & routes edges, 'checkpoint' saves snapshot, 'rewind' time-travels to an earlier stepIndex, 'approve' clears a human gate, 'inspect' shows state/history, 'list' lists graphs.",
++  }),
++  graphId: Schema.optionalKey(Schema.String).annotate({
++    description: "Graph identifier (defaults to 'default').",
++  }),
++  nodes: Schema.optionalKey(Schema.String).annotate({
++    description:
++      "JSON array of nodes for action='define': [{id, role?, next?, conditionKey?, branches?: Record<string,string>, requiresHuman?: boolean}].",
++  }),
++  entryNode: Schema.optionalKey(Schema.String).annotate({
++    description: "Starting node ID for action='define' (defaults to first node).",
++  }),
++  maxSteps: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))).annotate({
++    description: "Superstep loop guard limit (defaults to 25).",
++  }),
++  statePatch: Schema.optionalKey(Schema.String).annotate({
++    description: "JSON object merged into shared graph state before routing in action='step' or 'checkpoint'.",
++  }),
++  nextNode: Schema.optionalKey(Schema.String).annotate({
++    description: "Optional explicit override node ID when stepping.",
++  }),
++  stepIndex: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).annotate({
++    description: "Target checkpoint superstep index when action='rewind'.",
++  }),
++  note: Schema.optionalKey(Schema.String).annotate({
++    description: "Optional annotation saved onto the superstep checkpoint.",
++  }),
++})
++
++export const Output = Schema.String
++
++interface GraphNode {
++  id: string
++  role?: string
++  next?: string
++  conditionKey?: string
++  branches?: Record<string, string>
++  requiresHuman?: boolean
++}
++
++interface GraphCheckpoint {
++  stepIndex: number
++  nodeId: string
++  state: Record<string, unknown>
++  note?: string
++  timestamp: string
++}
++
++interface GraphRecord {
++  id: string
++  currentNode: string
++  stepIndex: number
++  maxSteps: number
++  status: "running" | "waiting_human" | "completed"
++  nodes: GraphNode[]
++  state: Record<string, unknown>
++  checkpoints: GraphCheckpoint[]
++}
++
++function resolveNextNode(
++  node: GraphNode | undefined,
++  state: Record<string, unknown>,
++  overrideNode?: string,
++): string | null {
++  if (overrideNode?.trim()) return overrideNode.trim()
++  if (!node) return null
++  if (node.conditionKey && node.branches) {
++    const val = state[node.conditionKey]
++    const key = val === undefined || val === null ? "" : String(val)
++    if (key in node.branches) return node.branches[key]
++    if ("default" in node.branches) return node.branches.default
++  }
++  return node.next ?? null
++}
++
++function parseJsonRecord(raw: string | undefined, label: string): Record<string, unknown> {
++  if (!raw?.trim()) return {}
++  const parsed = JSON.parse(raw)
++  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
++    throw new Error(`${label} must be a JSON object.`)
++  }
++  return parsed as Record<string, unknown>
++}
++
++export const Plugin = {
++  id: "opencode.tool.workflow-graph",
++  effect: Effect.fn("WorkflowGraphTool.Plugin")(function* (ctx: Context) {
++    const location = yield* Location.Service
++    const permission = yield* Permission.Service
++
++    yield* ctx.tool
++      .transform((editor) =>
++        editor.add({
++          name,
++          options: { codemode: false },
++          description:
++            "LangGraph + Microsoft Agent Framework Stateful Workflow Graph: defines multi-step agent graphs with conditional routing, human-in-the-loop gates, loop caps, persistent superstep checkpoints, and time-travel rewind.",
++          input: Input,
++          output: Output,
++          execute: (input, context) =>
++            Effect.gen(function* () {
++              const graphId = sanitizeKey(input.graphId)
++              const baseDir = path.join(location.directory, ".redcode", "graphs")
++              const graphPath = path.join(baseDir, `${graphId}.json`)
++
++              yield* permission.assert({
++                action: name,
++                resources: [graphId],
++                save: ["*"],
++                metadata: { action: input.action, graphId },
++                ...Permission.invocation(context),
++              })
++
++              const output = yield* Effect.tryPromise({
++                try: async () => {
++                  if (input.action === "list") {
++                    const files = await readdir(baseDir).catch(() => [])
++                    const ids = files.filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5))
++                    return ids.length > 0 ? `Workflow graphs (${ids.length}): ${ids.join(", ")}` : "No workflow graphs saved yet."
++                  }
++
++                  if (input.action === "define") {
++                    if (!input.nodes?.trim()) {
++                      throw new Error("action='define' requires a JSON array in 'nodes'.")
++                    }
++                    const parsedNodes = JSON.parse(input.nodes) as GraphNode[]
++                    if (!Array.isArray(parsedNodes) || parsedNodes.length === 0) {
++                      throw new Error("'nodes' must be a non-empty JSON array.")
++                    }
++                    const ids = new Set(parsedNodes.map((n) => n.id))
++                    for (const n of parsedNodes) {
++                      if (!n.id?.trim()) throw new Error("Every node requires a non-empty 'id'.")
++                      if (n.next && n.next !== "END" && !ids.has(n.next)) {
++                        throw new Error(`Node '${n.id}' references unknown next node '${n.next}'.`)
++                      }
++                    }
++                    const entry = input.entryNode?.trim() || parsedNodes[0].id
++                    if (!ids.has(entry)) throw new Error(`Entry node '${entry}' not found in nodes.`)
++                    const initialState = parseJsonRecord(input.statePatch, "statePatch")
++                    const record: GraphRecord = {
++                      id: graphId,
++                      currentNode: entry,
++                      stepIndex: 0,
++                      maxSteps: input.maxSteps ?? 25,
++                      status: parsedNodes.find((n) => n.id === entry)?.requiresHuman ? "waiting_human" : "running",
++                      nodes: parsedNodes,
++                      state: initialState,
++                      checkpoints: [
++                        {
++                          stepIndex: 0,
++                          nodeId: entry,
++                          state: initialState,
++                          note: input.note ?? "initialized",
++                          timestamp: new Date().toISOString(),
++                        },
++                      ],
++                    }
++                    await writeJsonAtomic(graphPath, record)
++                    return `Graph '${graphId}' defined (${parsedNodes.length} nodes, entry='${entry}', maxSteps=${record.maxSteps}, status=${record.status}).`
++                  }
++
++                  const graph = await readJson<GraphRecord | null>(graphPath, null)
++                  if (!graph) throw new Error(`Workflow graph '${graphId}' does not exist.`)
++
++                  if (input.action === "inspect") {
++                    const summary = graph.checkpoints
++                      .slice(-5)
++                      .map((c) => `  #${c.stepIndex} [${c.nodeId}] (${c.note ?? ""})`)
++                      .join("\n")
++                    return [
++                      `Graph '${graph.id}' | status=${graph.status} | currentNode=${graph.currentNode} | step=${graph.stepIndex}/${graph.maxSteps}`,
++                      `State: ${JSON.stringify(graph.state)}`,
++                      `Recent checkpoints (${graph.checkpoints.length} total):`,
++                      summary || "  (none)",
++                    ].join("\n")
++                  }
++
++                  if (input.action === "approve") {
++                    if (graph.status !== "waiting_human") {
++                      return `Graph '${graph.id}' is not paused at a human gate (status=${graph.status}).`
++                    }
++                    graph.status = "running"
++                    await writeJsonAtomic(graphPath, graph)
++                    return `Human gate approved for graph '${graph.id}' at node '${graph.currentNode}'.`
++                  }
++
++                  if (input.action === "rewind") {
++                    const target = input.stepIndex ?? Math.max(0, graph.stepIndex - 1)
++                    const cp = graph.checkpoints.find((c) => c.stepIndex === target)
++                    if (!cp) throw new Error(`Checkpoint #${target} not found in graph '${graph.id}'.`)
++                    graph.currentNode = cp.nodeId
++                    graph.stepIndex = cp.stepIndex
++                    graph.state = { ...cp.state }
++                    graph.status = "running"
++                    graph.checkpoints = graph.checkpoints.filter((c) => c.stepIndex <= target)
++                    await writeJsonAtomic(graphPath, graph)
++                    return `Rewound graph '${graph.id}' to superstep #${cp.stepIndex} (node='${cp.nodeId}').`
++                  }
++
++                  if (input.action === "checkpoint") {
++                    const patch = parseJsonRecord(input.statePatch, "statePatch")
++                    graph.state = { ...graph.state, ...patch }
++                    graph.checkpoints.push({
++                      stepIndex: graph.stepIndex,
++                      nodeId: graph.currentNode,
++                      state: { ...graph.state },
++                      note: input.note ?? "manual-checkpoint",
++                      timestamp: new Date().toISOString(),
++                    })
++                    await writeJsonAtomic(graphPath, graph)
++                    return `Checkpoint saved on '${graph.id}' at superstep #${graph.stepIndex} (node='${graph.currentNode}').`
++                  }
++
++                  if (graph.status === "waiting_human") {
++                    throw new Error(`Graph '${graph.id}' is paused at human gate '${graph.currentNode}'. Call action='approve' first.`)
++                  }
++                  if (graph.status === "completed") {
++                    return `Graph '${graph.id}' already completed at step #${graph.stepIndex}. Use action='rewind' to replay.`
++                  }
++                  if (graph.stepIndex >= graph.maxSteps) {
++                    throw new Error(`Loop guard hit on '${graph.id}' (${graph.stepIndex}/${graph.maxSteps} steps).`)
++                  }
++
++                  const patch = parseJsonRecord(input.statePatch, "statePatch")
++                  graph.state = { ...graph.state, ...patch }
++                  const currentDef = graph.nodes.find((n) => n.id === graph.currentNode)
++                  const next = resolveNextNode(currentDef, graph.state, input.nextNode)
++                  graph.stepIndex += 1
++
++                  if (!next || next === "END") {
++                    graph.status = "completed"
++                    graph.currentNode = "END"
++                  } else {
++                    const nextDef = graph.nodes.find((n) => n.id === next)
++                    if (!nextDef) throw new Error(`Resolved next node '${next}' does not exist in '${graph.id}'.`)
++                    graph.currentNode = next
++                    graph.status = nextDef.requiresHuman ? "waiting_human" : "running"
++                  }
++
++                  graph.checkpoints.push({
++                    stepIndex: graph.stepIndex,
++                    nodeId: graph.currentNode,
++                    state: { ...graph.state },
++                    note: input.note,
++                    timestamp: new Date().toISOString(),
++                  })
++                  await writeJsonAtomic(graphPath, graph)
++                  return `Stepped '${graph.id}' -> #${graph.stepIndex} node='${graph.currentNode}' status=${graph.status}.`
++                },
++                catch: toToolFailure,
++              })
++
++              return { output, content: output, metadata: { action: input.action, graphId } }
++            }).pipe(Effect.mapError(toToolFailure)),
++        }),
++      )
++      .pipe(Effect.orDie)
++  }),
++}
