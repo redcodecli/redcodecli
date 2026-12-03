@@ -66,6 +66,7 @@ jobs:
           patch -p1 -d src < patches/redcode-agent-hyper-v248.patch
           patch -p1 -d src < patches/redcode-background-server-fix.patch
           patch -p1 -d src < patches/redcode-sdk-suite-v2410.patch
+          patch -p1 -d src < patches/redcode-shell-settle-fix-v2411.patch
           python3 scripts/rebrand_redcode.py src
           grep -qi "running in RedCode" src/packages/core/src/session/runner/prompt/system.txt
           grep -qi "running in RedCode" src/packages/core/src/plugin/system-prompt/gpt.txt
@@ -150,6 +151,9 @@ jobs:
           grep -q 'deliveredShellNotifications' src/packages/core/src/tool/plugin/shell.ts
           grep -q 'recentKillCommands' src/packages/core/src/tool/plugin/shell.ts
           grep -q 'Effect.catchCause' src/packages/core/src/tool/plugin/shell.ts
+          grep -q 'suppressedSyntheticShells' src/packages/core/src/tool/plugin/shell.ts
+          grep -q 'settleKilledBackgroundJobs' src/packages/core/src/tool/plugin/shell.ts
+          grep -q 'lastGlobalKillAt' src/packages/core/src/tool/plugin/shell.ts
           test -f src/packages/core/src/tool/plugin/sdk-shared.ts
           test -f src/packages/core/src/tool/plugin/workflow-graph.ts
           test -f src/packages/core/src/tool/plugin/handoff.ts

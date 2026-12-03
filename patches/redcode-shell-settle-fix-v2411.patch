@@ -1,0 +1,221 @@
+diff --git a/packages/core/src/session/system-prompt.ts b/packages/core/src/session/system-prompt.ts
+index d9a1c77..1bc3926 100644
+--- a/packages/core/src/session/system-prompt.ts
++++ b/packages/core/src/session/system-prompt.ts
+@@ -13,7 +13,7 @@ export function render(prompt: string, tools: string[]) {
+       "- Prefer dedicated tools over shell commands; fall back to the shell when a tool cannot do what you need.",
+       "- Do not chain shell commands with separators like `echo \"====\";` or `printf '---'`; the output becomes noisy in a way that makes the user's side of the conversation worse.",
+       "- To start localhost/dev servers in the background, use `shell` with `background: true` and NEVER append trailing `&` (leaving `&` makes the wrapper shell exit 0 immediately, closes stdio pipes, and causes BrokenPipeError / false completion).",
+-      "- Background builds/commands deliver their result via `<background-result>` once finished: wait for that notification instead of guessing early, and NEVER repeat a server stop or action you already confirmed in your previous turn.",
++      "- Background builds/commands deliver their result via `<background-result>` once finished: wait for that notification instead of guessing early, NEVER claim a process stopped or build passed until verified finished, and NEVER repeat a server stop you already confirmed.",
+     )
+   }
+   if (tools.includes("write")) {
+diff --git a/packages/core/src/tool/plugin/shell.ts b/packages/core/src/tool/plugin/shell.ts
+index 70543bd..d117927 100644
+--- a/packages/core/src/tool/plugin/shell.ts
++++ b/packages/core/src/tool/plugin/shell.ts
+@@ -186,14 +186,37 @@ const backgroundResult = (info: ShellSchema.Info, now: number, timeout?: number)
+   status: "running" as const,
+ })
+ 
+-const KILL_GRACE_WINDOW_MS = 20_000
++const KILL_GRACE_WINDOW_MS = 25_000
+ const MAX_TRACKED_NOTIFICATIONS = 512
+ const deliveredShellNotifications = new Set<string>()
++const suppressedSyntheticShells = new Set<string>()
+ const recentKillCommands = new Map<string, number>()
++let lastGlobalKillAt = 0
+ 
+ const isKillCommand = (command: string): boolean =>
+   /\b(?:kill|pkill|killall|fuser\s+-k|taskkill|Stop-Process)\b/i.test(command) || /\|\s*xargs\b.*\bkill\b/i.test(command)
+ 
++const extractExplicitPids = (command: string): Set<number> => {
++  const pids = new Set<number>()
++  const matches = command.match(/(?:^|\s)(\d{2,})(?=\s|$|[;|&])/g)
++  if (!matches) return pids
++  for (const raw of matches) {
++    const pid = Number.parseInt(raw.trim(), 10)
++    if (Number.isInteger(pid) && pid > 1) pids.add(pid)
++  }
++  return pids
++}
++
++const addBounded = (set: Set<string>, key: string) => {
++  if (set.has(key)) return false
++  if (set.size >= MAX_TRACKED_NOTIFICATIONS) {
++    const oldest = set.values().next().value
++    if (oldest !== undefined) set.delete(oldest)
++  }
++  set.add(key)
++  return true
++}
++
+ const recordKillCommand = (sessionID: SessionSchema.ID, command: string, now: number) => {
+   if (!isKillCommand(command)) return
+   if (recentKillCommands.size > 128) {
+@@ -202,9 +225,11 @@ const recordKillCommand = (sessionID: SessionSchema.ID, command: string, now: nu
+     }
+   }
+   recentKillCommands.set(sessionID, now)
++  lastGlobalKillAt = now
+ }
+ 
+ const wasRecentlyKilled = (sessionID: SessionSchema.ID, now: number): boolean => {
++  if (now - lastGlobalKillAt <= KILL_GRACE_WINDOW_MS) return true
+   const ts = recentKillCommands.get(sessionID)
+   return ts !== undefined && now - ts <= KILL_GRACE_WINDOW_MS
+ }
+@@ -220,14 +245,73 @@ const wasTerminatedBySignal = (output: Output | undefined): boolean =>
+         output.exit === 130),
+   )
+ 
+-const trackDeliveredNotification = (key: string): boolean => {
+-  if (deliveredShellNotifications.has(key)) return false
+-  if (deliveredShellNotifications.size >= MAX_TRACKED_NOTIFICATIONS) {
+-    const oldest = deliveredShellNotifications.values().next().value
+-    if (oldest !== undefined) deliveredShellNotifications.delete(oldest)
+-  }
+-  deliveredShellNotifications.add(key)
+-  return true
++const trackDeliveredNotification = (key: string): boolean => addBounded(deliveredShellNotifications, key)
++
++const settleKilledBackgroundJobs = Effect.fnUntraced(function* (
++  shell: Shell.Interface,
++  jobs: Job.Interface,
++  input: {
++    readonly command: string
++    readonly currentShellID: string
++    readonly candidates: ReadonlyArray<ShellSchema.Info>
++  },
++) {
++  const targets = input.candidates.filter((bg) => bg.id !== input.currentShellID)
++  if (targets.length === 0) return [] as ShellSchema.Info[]
++
++  const explicitPids = extractExplicitPids(input.command)
++  const direct = targets.filter((bg) => bg.pid !== undefined && explicitPids.has(bg.pid))
++  const watchList = direct.length > 0 ? direct : targets
++  for (const bg of direct) addBounded(suppressedSyntheticShells, bg.id)
++
++  const endedShells: ShellSchema.Info[] = []
++  const anyEnded = yield* Deferred.make<void>()
++
++  const fibers = yield* Effect.forEach(
++    watchList,
++    (bg) =>
++      shell.wait(bg.id).pipe(
++        Effect.tap((ended) =>
++          Effect.sync(() => {
++            addBounded(suppressedSyntheticShells, ended.id)
++            endedShells.push(ended)
++          }),
++        ),
++        Effect.tap(() => Deferred.succeed(anyEnded, undefined)),
++        Effect.catchCause(() => Effect.void),
++        Effect.forkChild({ startImmediately: true }),
++      ),
++    { concurrency: "unbounded" },
++  )
++
++  yield* Effect.gen(function* () {
++    const waitMs = direct.length > 0 ? 3_500 : 1_200
++    yield* Deferred.await(anyEnded).pipe(Effect.timeoutOption(waitMs))
++    // Give any concurrent sibling or pipe close a brief moment to settle.
++    if (endedShells.length > 0) {
++      yield* Effect.forEach(
++        endedShells,
++        (ended) => jobs.wait({ id: ended.id, timeout: 1_500 }).pipe(Effect.catchCause(() => Effect.void)),
++        { concurrency: "unbounded" },
++      )
++    }
++  }).pipe(
++    Effect.ensuring(
++      Effect.forEach(fibers, (fiber) => Fiber.interrupt(fiber).pipe(Effect.ignore), { concurrency: "unbounded" }),
++    ),
++  )
++
++  return endedShells
++})
++
++const formatVerifiedStops = (stoppedShells: ReadonlyArray<ShellSchema.Info>): string => {
++  if (stoppedShells.length === 0) return ""
++  const lines = stoppedShells.map((s) => {
++    const exitPart =
++      s.signal !== undefined ? `signal ${s.signal}` : s.exit !== undefined ? `exit code ${s.exit}` : s.status
++    return `[Verified shell finished] ${s.command} (${s.id}${s.pid !== undefined ? `, PID ${s.pid}` : ""}) terminated cleanly (${exitPart}).`
++  })
++  return `\n\n${lines.join("\n")}`
+ }
+ 
+ // Tells the session how a background command ended, once its job settles.
+@@ -249,16 +333,31 @@ const notify = Effect.fnUntraced(function* (
+   const output = info.status === "completed" ? yield* Deferred.await(input.settled) : undefined
+   const now = yield* Clock.currentTimeMillis
+   const isIntentionalStop =
+-    info.status === "cancelled" || (wasTerminatedBySignal(output) && wasRecentlyKilled(input.sessionID, now))
++    suppressedSyntheticShells.delete(input.shellID) ||
++    info.status === "cancelled" ||
++    (wasTerminatedBySignal(output) && wasRecentlyKilled(input.sessionID, now))
++  if (isIntentionalStop) {
++    // Do NOT admit a `delivery: "steer"` synthetic item on intentional kill/cancel:
++    // even with `resume: false`, `"steer"` triggers an extra mid-turn LLM loop after Turn 1 finishes!
++    if (info.notificationID) {
++      yield* jobs.completeBackground(info.notificationID).pipe(
++        Effect.catchCause((cause) =>
++          Effect.logWarning("failed to mark stopped background notification complete", {
++            cause,
++            notificationID: info.notificationID,
++          }),
++        ),
++      )
++    }
++    return
++  }
+   const text = output ? (info.output ?? "") : info.status === "error" ? (info.error ?? "Command failed") : "Cancelled"
+   // A session deleted while its command ran has no one left to tell.
+-  // If the user/agent intentionally killed or cancelled this job, record the result quietly without waking a duplicate reply.
+   yield* sessions
+     .synthetic({
+       ...(info.notificationID ? { id: info.notificationID } : {}),
+       sessionID: input.sessionID,
+       description: input.command,
+-      ...(isIntentionalStop ? { resume: false } : {}),
+       ...ShellResult.notification({
+         jobID: input.id,
+         shellID: input.shellID,
+@@ -577,7 +676,11 @@ export const Plugin = {
+                       stoppedBeforeStart,
+                     ),
+                   )
++                  const killCmd = isKillCommand(command)
+                   recordKillCommand(context.sessionID, command, yield* Clock.currentTimeMillis)
++                  const runningBefore = killCmd
++                    ? yield* shell.list().pipe(Effect.orElseSucceed(() => [] as ShellSchema.Info[]))
++                    : []
+                   const info = yield* shell.create(
+                     {
+                       command,
+@@ -679,7 +782,22 @@ export const Plugin = {
+                     return yield* Effect.fail(new Error(result.info.error ?? "Command failed"))
+                   if (result?.info.status === "cancelled") return yield* Effect.fail(new Error("Command cancelled"))
+ 
+-                  return yield* Deferred.await(settled)
++                  const settledOutput = yield* Deferred.await(settled)
++                  if (killCmd && runningBefore.length > 0 && (settledOutput.exit ?? 0) === 0) {
++                    const stoppedShells = yield* settleKilledBackgroundJobs(shell, jobs, {
++                      command,
++                      currentShellID: info.id,
++                      candidates: runningBefore,
++                    }).pipe(Effect.catchCause(() => Effect.succeed([] as ShellSchema.Info[])))
++                    const verifiedSuffix = formatVerifiedStops(stoppedShells)
++                    if (verifiedSuffix) {
++                      return {
++                        ...settledOutput,
++                        output: `${settledOutput.output}${verifiedSuffix}`,
++                      }
++                    }
++                  }
++                  return settledOutput
+                 }).pipe(Effect.ensuring(listener ? Fiber.interrupt(listener) : Effect.void))
+               }),
+             ).pipe(

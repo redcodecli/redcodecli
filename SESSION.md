@@ -4,10 +4,10 @@
 
 ## Current Release State
 - **Upstream OpenCode Tag (`VERSION`)**: `2.4.3` (`anomalyco/opencode`)
-- **Current RedCode Release Version (`REDCODE_VERSION`)**: `2.4.10`
-- **Frontier Suite Commit**: `c5851cc` upstream + 11 patches (`redcode-sdk-suite-v2410.patch` at `v2.4.10`)
+- **Current RedCode Release Version (`REDCODE_VERSION`)**: `2.4.11`
+- **Frontier Suite Commit**: `c5851cc` upstream + 12 patches (`redcode-shell-settle-fix-v2411.patch` at `v2.4.11`)
 - **GitHub Repo**: `https://github.com/redcodecli/redcodecli` (`main`)
-- **npm Package**: `redcode-cli` (`2.4.10` — `npm i -g redcode-cli --foreground-scripts`)
+- **npm Package**: `redcode-cli` (`2.4.11` — `npm i -g redcode-cli --foreground-scripts`)
 - **Runner / Updater Script**: `/sdcard/redcode.sh` (tracks `releases/latest/download` into `/sdcard/Redcode/latest` and runs from `$HOME/.redcode-run/redcode`)
 - **Latest Documentation Repo**: `red-code-cli/redcode-docs`
 
@@ -78,6 +78,10 @@
   - `structured_contract` (`structured-contract.ts`, Claude Agent SDK): JSON schema validator with concrete auto-repair hints + turn/duration budget tracker.
   - `sdk_bridge` (`sdk-bridge.ts`): Cross-framework polyglot discovery & local runner for workspace LangGraph, Google ADK, Claude Agent SDK, OpenAI Agents SDK, OpenHands, and Microsoft Agent Framework scripts.
 - **New Subagent & Slash Commands**: `coordinator` subagent (`agent.ts`) and `/graph`, `/eval`, `/condense`, `/handoff` commands (`command.ts`).
+
+### 9. Shell Settle-Before-Reply & Mid-Turn Steer Suppression (`patches/redcode-shell-settle-fix-v2411.patch`)
+- **Root Cause Fix (`packages/core/src/tool/plugin/shell.ts`)**: Admitting `sessions.synthetic({ resume: false })` still defaulted to `delivery: "steer"` in `SessionInbox`, which `runner/llm.ts` promoted immediately mid-run after Turn 1 streamed, causing `+ 1 thought` duplicate replies whenever a killed background server finished settling milliseconds after `kill` returned.
+- **`settleKilledBackgroundJobs` & `suppressedSyntheticShells`**: Any `kill`/`pkill`/`killall`/`fuser -k`/`xargs kill` command now snapshots active background shells (`shell.list()`), waits up to 3.5s (`shell.wait` + `jobs.wait`) for matching killed shells to finish exiting BEFORE the `kill` tool call returns, appends `[Verified shell finished]` with actual exit/signal status, and skips `delivery: "steer"` synthetic admission on intentional kill/cancel stops while cleanly marking `jobs.completeBackground`.
 
 ---
 

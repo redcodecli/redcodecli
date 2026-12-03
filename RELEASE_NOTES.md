@@ -1,4 +1,4 @@
-# RedCode CLI 2.4.10 — linux-arm64
+# RedCode CLI 2.4.11 — linux-arm64
 
 Autonomous AI coding agent & Web UI for **Linux ARM64** (`glibc` & `musl`), built on GitHub Actions from upstream `anomalyco/opencode` (`v2.4.3`) with full RedCode branding, vertical chat-inspired UI/UX, and multi-batch agent intelligence patches.
 
@@ -9,7 +9,7 @@ Autonomous AI coding agent & Web UI for **Linux ARM64** (`glibc` & `musl`), buil
 - `SHA256SUMS` — checksums for both tarballs
 - `BUILD-INFO.txt` — source tag/commit, runner, and build timestamp
 
-Each tarball contains one self-contained executable: `redcode` (`v2.4.10`, ARM64).
+Each tarball contains one self-contained executable: `redcode` (`v2.4.11`, ARM64).
 
 ## Install
 

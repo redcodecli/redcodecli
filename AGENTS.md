@@ -13,8 +13,8 @@ These rules apply to **every session** working on `redcodecli/redcodecli`. Read 
 
 ## 3. Versioning & GitHub Latest Releases
 - Keep `VERSION` pinned to the upstream `anomalyco/opencode` source tag (currently `2.4.3`) unless explicitly upgrading upstream.
-- Keep RedCode's release version in **`REDCODE_VERSION`** (currently `2.4.10`).
-- **Bump `REDCODE_VERSION`** (e.g. `2.4.10` -> `2.4.11`) on every feature/fix release pushed to `main` so `redcode --version` advances cleanly and GitHub Releases publishes a new tagged release marked **`Latest`** (`--latest`).
+- Keep RedCode's release version in **`REDCODE_VERSION`** (currently `2.4.11`).
+- **Bump `REDCODE_VERSION`** (e.g. `2.4.11` -> `2.4.12`) on every feature/fix release pushed to `main` so `redcode --version` advances cleanly and GitHub Releases publishes a new tagged release marked **`Latest`** (`--latest`).
 - Users update with `bash /sdcard/redcode.sh update` (which tracks `/releases/latest/download` and keeps `~/.config/redcode` / `~/.local/share/redcode` intact).
 
 ## 4. Protected Components (DO NOT BREAK OR MODIFY)
@@ -37,7 +37,8 @@ These rules apply to **every session** working on `redcodecli/redcodecli`. Read 
   9. `patches/redcode-agent-hyper-v248.patch`
   10. `patches/redcode-background-server-fix.patch`
   11. `patches/redcode-sdk-suite-v2410.patch`
-  12. `python3 scripts/rebrand_redcode.py src`
+  12. `patches/redcode-shell-settle-fix-v2411.patch`
+  13. `python3 scripts/rebrand_redcode.py src`
 - Always test-apply the full patch chain (`patch -p1`) against clean upstream source and verify `rebrand_redcode.py` exact-match strings (never alter `return prompt.replace("${OPENCODE_TOOL_GUIDANCE}", instructions.join("\n"))` in `system-prompt.ts` or line 1 of `system.txt`) before pushing.
 - Honor permanent user exclusions unless explicitly lifted:
   - Do NOT add `@anthropic-ai/sandbox-runtime` (`srt`) or blocking PreToolUse/PostToolUse/Stop hooks.

@@ -2,7 +2,7 @@
 
 Autonomous AI Coding Agent & Web UI for **Linux ARM64** (`glibc` & `musl`), built from upstream [OpenCode](https://github.com/anomalyco/opencode) (`v2.4.3`) with full **RedCode** branding, vertical chat-inspired Web UI, and **25 built-in agent intelligence tools**, **10 specialist subagents**, and **19 slash workflows**.
 
-> Upstream credit: Core foundation by [anomalyco/opencode](https://github.com/anomalyco/opencode) (MIT). RedCode CLI (`REDCODE_VERSION`: **`2.4.10`**) adds isolated config/data paths (`.redcode`), default Web UI port `4444`, UI/UX enhancements, and multi-patch frontier + cross-framework agent SDK intelligence.
+> Upstream credit: Core foundation by [anomalyco/opencode](https://github.com/anomalyco/opencode) (MIT). RedCode CLI (`REDCODE_VERSION`: **`2.4.11`**) adds isolated config/data paths (`.redcode`), default Web UI port `4444`, UI/UX enhancements, and multi-patch frontier + cross-framework agent SDK intelligence.
 
 ---
 
@@ -49,7 +49,7 @@ redcode debug paths  # Inspect ~/.config/redcode & ~/.local/share/redcode paths
 
 ---
 
-## What's Built In (`v2.4.10`)
+## What's Built In (`v2.4.11`)
 
 ### 1. Autonomous Intelligence Tools
 - **`repo_map`**: PageRank (`d = 0.85`) cross-file import & symbol dependency ranking with token-budgeted skeletal code map.
