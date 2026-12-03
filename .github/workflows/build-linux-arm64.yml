@@ -83,7 +83,11 @@ jobs:
           test -f src/packages/core/src/plugin/skill/redcode-api.md
           grep -q 'name: Skill.Name.make("Redcode")' src/packages/core/src/plugin/skill.ts
           grep -q 'id: Skill.ID.make("redcode")' src/packages/core/src/plugin/skill.ts
-          grep -q "redcode-docs" src/packages/core/src/plugin/skill/redcode.md
+          grep -q "redcodecli.github.io/redcode-docs" src/packages/core/src/plugin/skill/redcode.md
+          grep -q "On-Demand Orchestration" src/packages/core/src/session/runner/prompt/system.txt
+          grep -q "On-Demand Orchestration" src/packages/core/src/plugin/system-prompt/gpt.txt
+          ! grep -q "github.com/redcodecli/redcodecli" src/packages/core/src/plugin/skill/redcode.md
+          ! grep -q "Do not spawn subagents unless" src/packages/core/src/plugin/system-prompt/gpt.txt
           grep -q "Tools for managing Redcode itself" src/packages/core/src/tool/plugin/opencode.ts
           grep -q '".redcode"' src/packages/core/src/plugin/plan.ts
           grep -q "REDCODE_PASSWORD" src/packages/cli/src/env.ts
