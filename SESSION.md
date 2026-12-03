@@ -4,10 +4,10 @@
 
 ## Current Release State
 - **Upstream OpenCode Tag (`VERSION`)**: `2.4.3` (`anomalyco/opencode`)
-- **Current RedCode Release Version (`REDCODE_VERSION`)**: `2.4.8`
+- **Current RedCode Release Version (`REDCODE_VERSION`)**: `2.4.9`
 - **Frontier Suite Commit**: `4a0662c5e516a6a1807e37ee521d89a32e50a668`
 - **GitHub Repo**: `https://github.com/redcodecli/redcodecli` (`main`)
-- **npm Package**: `redcode-cli` (`2.4.7` live; update to `2.4.8` once `v2.4.8` release finishes building)
+- **npm Package**: `redcode-cli` (`2.4.9` — `npm i -g redcode-cli --foreground-scripts`)
 - **Runner / Updater Script**: `/sdcard/redcode.sh` (tracks `releases/latest/download` into `/sdcard/Redcode/latest` and runs from `$HOME/.redcode-run/redcode`)
 - **Latest Documentation Repo**: `red-code-cli/redcode-docs`
 
@@ -62,6 +62,9 @@
 - `verify_claims` (`packages/core/src/tool/plugin/verify-claims.ts`): Zero-Hallucination Grounding Gate checking referenced workspace paths, line numbers, and backticked symbols against real files.
 - Specialist subagents (`packages/core/src/plugin/agent.ts`): `strategist` (Tree-of-Thought branch planner) and `tournament` (Best-of-N worktree solver coordinator + Judge).
 - Built-in slash commands (`packages/core/src/plugin/command.ts`): `/compete`, `/tot`, `/pentest`, `/fuzz`, `/trace`.
+
+### 7. Background Server Reliability Fix (`patches/redcode-background-server-fix.patch`)
+- `packages/core/src/tool/plugin/shell.ts` (`normalizeBackgroundCommand`) + `packages/core/src/session/system-prompt.ts`: Strips trailing single unescaped `&` on supervised background commands (and auto-promotes trailing `&` calls in interactive sessions to `background: true`), preventing wrapper shell premature `exit 0` -> closed stdio pipes (`BrokenPipeError` / `EPIPE` -> empty localhost replies) and false completion notifications.
 
 ---
 

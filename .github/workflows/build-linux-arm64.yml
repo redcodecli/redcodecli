@@ -64,6 +64,7 @@ jobs:
           patch -p1 -d src < patches/redcode-agent-pro-suite.patch
           patch -p1 -d src < patches/redcode-agent-frontier-v245.patch
           patch -p1 -d src < patches/redcode-agent-hyper-v248.patch
+          patch -p1 -d src < patches/redcode-background-server-fix.patch
           python3 scripts/rebrand_redcode.py src
           grep -qi "running in RedCode" src/packages/core/src/session/runner/prompt/system.txt
           grep -qi "running in RedCode" src/packages/core/src/plugin/system-prompt/gpt.txt
@@ -144,6 +145,7 @@ jobs:
           grep -q 'name: "pentest"' src/packages/core/src/plugin/command.ts
           grep -q 'name: "fuzz"' src/packages/core/src/plugin/command.ts
           grep -q 'name: "trace"' src/packages/core/src/plugin/command.ts
+          grep -q 'normalizeBackgroundCommand' src/packages/core/src/tool/plugin/shell.ts
           echo "patches and rebrand applied"
 
       - name: Set up Node

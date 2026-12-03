@@ -1,0 +1,81 @@
+diff --git a/packages/core/src/session/system-prompt.ts b/packages/core/src/session/system-prompt.ts
+index 9109e8d..2b5ab50 100644
+--- a/packages/core/src/session/system-prompt.ts
++++ b/packages/core/src/session/system-prompt.ts
+@@ -12,6 +12,7 @@ export function render(prompt: string, tools: string[]) {
+     instructions.push(
+       "- Prefer dedicated tools over shell commands; fall back to the shell when a tool cannot do what you need.",
+       "- Do not chain shell commands with separators like `echo \"====\";` or `printf '---'`; the output becomes noisy in a way that makes the user's side of the conversation worse.",
++      "- To start localhost/dev servers in the background, use `shell` with `background: true` and NEVER append trailing `&` (leaving `&` makes the wrapper shell exit 0 immediately, closes stdio pipes, and causes BrokenPipeError / false completion).",
+     )
+   }
+   if (tools.includes("write")) {
+diff --git a/packages/core/src/tool/plugin/shell.ts b/packages/core/src/tool/plugin/shell.ts
+index 4744157..ddeb699 100644
+--- a/packages/core/src/tool/plugin/shell.ts
++++ b/packages/core/src/tool/plugin/shell.ts
+@@ -68,7 +68,7 @@ export const Input = Schema.Struct({
+   timeout: timeoutInput(DEFAULT_TIMEOUT_MS),
+   background: Schema.optionalKey(Schema.Boolean).annotate({
+     description:
+-      "Run the command in the background and return immediately (useful for dev servers and long-running builds). You do not need to use '&' at the end of the command when using this parameter. You will be notified when it completes. DO NOT poll for completion.",
++      "Run the command in the background and return immediately (useful for dev servers and long-running builds). Do NOT append '&' at the end of the command when using this parameter, or the wrapper shell will exit prematurely and break stdout/stderr pipes. You will be notified if it exits. DO NOT poll for completion.",
+   }),
+ })
+ 
+@@ -138,6 +138,31 @@ const toolResult = (output: Output, timeout?: number) => {
+ 
+ const wallTimeSeconds = (time: ShellSchema.Time, end: number) => Math.max(0, end - time.started) / 1_000
+ 
++// Strip trailing single unescaped `&` when running a supervised background job so servers keep their stdout/stderr
++// pipe open instead of causing the wrapper shell to exit 0 immediately (which triggers false completion and EPIPE).
++function normalizeBackgroundCommand(
++  rawCommand: string,
++  explicitBackground: boolean,
++  canBackground: boolean,
++): { readonly command: string; readonly background: boolean } {
++  const trimmed = rawCommand.trimEnd()
++  const trailingSingleAmp =
++    trimmed.endsWith("&") &&
++    !trimmed.endsWith("&&") &&
++    !trimmed.endsWith(">&") &&
++    !trimmed.endsWith("<&") &&
++    !trimmed.endsWith("\\&")
++  if (!trailingSingleAmp) {
++    return { command: rawCommand, background: explicitBackground }
++  }
++  const stripped = trimmed.slice(0, -1).trimEnd()
++  if (!stripped) return { command: rawCommand, background: explicitBackground }
++  if (explicitBackground || canBackground) {
++    return { command: stripped, background: true }
++  }
++  return { command: rawCommand, background: explicitBackground }
++}
++
+ const backgroundText = (info: ShellSchema.Info, timeout?: number) =>
+   [
+     `Command moved to the background (shell ID: ${info.id}).`,
+@@ -428,7 +453,13 @@ export const Plugin = {
+           output: StructuredOutput,
+           execute: (input, context) => {
+             // Code Mode input has no background parameter.
+-            const background = "background" in input && input.background === true
++            const normalized = normalizeBackgroundCommand(
++              input.command,
++              "background" in input && input.background === true,
++              !context.codemode && context.automation === undefined,
++            )
++            const command = normalized.command
++            const background = normalized.background
+             // A foreground timeout of 0 falls back to the default, so a call can't block until the command exits.
+             const foreground = input.timeout || (context.codemode ? CODE_MODE_TIMEOUT_MS : DEFAULT_TIMEOUT_MS)
+             const timeout = background ? (input.timeout ?? 0) : foreground
+@@ -472,7 +503,7 @@ export const Plugin = {
+                   )
+                   const info = yield* shell.create(
+                     {
+-                      command: input.command,
++                      command,
+                       cwd,
+                       // The environment a command runs in is settled from the requested working directory, before
+                       // hooks run. A hook may move the directory; today that cannot change the environment.
