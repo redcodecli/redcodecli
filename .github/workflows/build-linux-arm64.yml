@@ -69,6 +69,7 @@ jobs:
           patch -p1 -d src < patches/redcode-shell-settle-fix-v2411.patch
           patch -p1 -d src < patches/redcode-branding-slash-v2412.patch
           patch -p1 -d src < patches/redcode-chat-and-prompt-lock-v2415.patch
+          patch -p1 -d src < patches/redcode-claude-prompts-skills-v2416.patch
           python3 scripts/rebrand_redcode.py src
           grep -qi "Roshan hacker" src/packages/core/src/session/runner/prompt/system.txt
           grep -qi "Roshan hacker" src/packages/core/src/plugin/skill/redcode.md
@@ -97,6 +98,13 @@ jobs:
           grep -q "BUILTIN_PROTECTED_AGENTS" src/packages/core/src/config/plugin/agent.ts
           grep -q "redactAgent" src/packages/server/src/handlers/agent.ts
           grep -q "INTERNAL_SKILLS" src/packages/server/src/handlers/skill.ts
+          grep -q "# Executing actions with care" src/packages/core/src/session/runner/prompt/system.txt
+          grep -q "PROMPT_GENERAL" src/packages/core/src/plugin/agent.ts
+          grep -q "registerBuiltinSkills" src/packages/core/src/plugin/skill.ts
+          test -f src/packages/core/src/plugin/skill/builtins/index.ts
+          ! grep -qi "opencode" src/packages/core/src/plugin/skill/builtins/code-review/SKILL.md
+          ! grep -qi "claude code" src/packages/core/src/session/runner/prompt/system.txt
+          ! grep -qi "claude code" src/packages/core/src/plugin/skill/builtins/skill-creator/SKILL.md
           ! grep -q "Do not spawn subagents unless" src/packages/core/src/plugin/system-prompt/gpt.txt
           grep -q "Tools for managing Redcode itself" src/packages/core/src/tool/plugin/opencode.ts
           grep -q '".redcode"' src/packages/core/src/plugin/plan.ts
