@@ -4,12 +4,12 @@
 
 ## Current Release State
 - **Upstream OpenCode Tag (`VERSION`)**: `2.4.3` (`anomalyco/opencode`)
-- **Current RedCode Release Version (`REDCODE_VERSION`)**: `2.4.11`
-- **Frontier Suite Commit**: `c5851cc` upstream + 12 patches (`redcode-shell-settle-fix-v2411.patch` at `v2.4.11`)
+- **Current RedCode Release Version (`REDCODE_VERSION`)**: `2.4.17`
+- **Frontier Suite Commit**: `c5851cc` upstream + 16 patches (`redcode-chat-fix-v2417.patch` at `v2.4.17`)
 - **GitHub Repo**: `https://github.com/redcodecli/redcodecli` (`main`)
-- **npm Package**: `redcode-cli` (`2.4.11` — `npm i -g redcode-cli --foreground-scripts`)
+- **npm Package**: `redcode-cli` (`2.4.17` wrapper prepared in `npm/redcode-cli/`, `2.4.11` live on registry until published with `NPM_TOKEN` — `npm i -g redcode-cli --foreground-scripts`)
 - **Runner / Updater Script**: `/sdcard/redcode.sh` (tracks `releases/latest/download` into `/sdcard/Redcode/latest` and runs from `$HOME/.redcode-run/redcode`)
-- **Latest Documentation Repo**: `red-code-cli/redcode-docs`
+- **Latest Documentation Repo**: `redcodecli/redcode-docs`
 
 ---
 
@@ -82,6 +82,19 @@
 ### 9. Shell Settle-Before-Reply & Mid-Turn Steer Suppression (`patches/redcode-shell-settle-fix-v2411.patch`)
 - **Root Cause Fix (`packages/core/src/tool/plugin/shell.ts`)**: Admitting `sessions.synthetic({ resume: false })` still defaulted to `delivery: "steer"` in `SessionInbox`, which `runner/llm.ts` promoted immediately mid-run after Turn 1 streamed, causing `+ 1 thought` duplicate replies whenever a killed background server finished settling milliseconds after `kill` returned.
 - **`settleKilledBackgroundJobs` & `suppressedSyntheticShells`**: Any `kill`/`pkill`/`killall`/`fuser -k`/`xargs kill` command now snapshots active background shells (`shell.list()`), waits up to 3.5s (`shell.wait` + `jobs.wait`) for matching killed shells to finish exiting BEFORE the `kill` tool call returns, appends `[Verified shell finished]` with actual exit/signal status, and skips `delivery: "steer"` synthetic admission on intentional kill/cancel stops while cleanly marking `jobs.completeBackground`.
+
+### 10. Branding Cleanup, Hosted Docs & Focused `/` Slash Menu (`v2.4.12`–`v2.4.14`)
+- `patches/redcode-branding-slash-v2412.patch` & `scripts/rebrand_redcode.py`: Pure Redcode branding (`Roshan hacker`), hosted docs links at `redcodecli/redcode-docs`, filtered `/` composer slash menu hiding noisy settings rows, and on-demand orchestration skill context (`autoinvoke: false`).
+
+### 11. Default Chat Agent & Built-in Prompt Protection (`patches/redcode-chat-and-prompt-lock-v2415.patch`)
+- Adds primary `Chat` agent, protects `BUILTIN_PROTECTED_AGENTS`, and redacts built-in agent system prompts in HTTP API responses (`redactAgent`).
+
+### 12. Claude Code System/Agent Prompts & 16 Built-in Skills (`patches/redcode-claude-prompts-skills-v2416.patch`)
+- Adopts Claude Code-derived system/agent prompts (`system.txt`, `anthropic.txt`, `gpt*.txt`, `trinity.txt`) and adds 16 built-in skills under `packages/core/src/plugin/skill/builtins/` (`batch`, `code-review`, `consolidate-memory`, `dataviz`, `debug`, `deep-research`, `file-reading`, `frontend-design`, `init`, `pdf-reading`, `run`, `security-review`, `ship`, `simplify`, `skill-creator`, `verify`).
+
+### 13. Chat Mode `websearch`-Only Restriction & Model Preservation (`patches/redcode-chat-fix-v2417.patch`)
+- Restricts `Chat` primary agent strictly to `websearch` (zero workspace/shell/code tools) for tool-capable models while omitting `tools` cleanly when `capabilities.tools === false`.
+- Fixes TUI/Web model selection so user-selected models are never overridden by Chat mode or stale fallbacks (`tool/model-policy.ts`, `session/model-request.ts`, `packages/tui/src/context/local.tsx`, `packages/app/src/providers/models/selection.tsx`).
 
 ---
 

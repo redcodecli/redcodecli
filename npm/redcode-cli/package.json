@@ -1,0 +1,47 @@
+{
+  "name": "redcode-cli",
+  "version": "2.4.17",
+  "redcodeRelease": "2.4.17",
+  "description": "RedCode CLI v2.4.17 — Autonomous AI coding agent with Chat mode (websearch-only + preserved model), 16 built-in skills, LangGraph/ADK/OpenAI/Claude/OpenHands/MAF SDK capabilities & Web UI for Linux ARM64",
+  "bin": {
+    "redcode": "bin/redcode.js",
+    "redcode-cli": "bin/redcode.js"
+  },
+  "files": [
+    "bin",
+    "scripts",
+    "README.md"
+  ],
+  "scripts": {
+    "postinstall": "node scripts/install.js"
+  },
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "preferGlobal": true,
+  "license": "MIT",
+  "homepage": "https://github.com/redcodecli/redcodecli#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/redcodecli/redcodecli.git"
+  },
+  "bugs": {
+    "url": "https://github.com/redcodecli/redcodecli/issues"
+  },
+  "keywords": [
+    "redcode",
+    "redcode-cli",
+    "ai",
+    "coding-agent",
+    "cli",
+    "swarm",
+    "lsp",
+    "arm64"
+  ]
+}

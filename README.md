@@ -1,8 +1,8 @@
 # RedCode CLI
 
-Autonomous AI Coding Agent & Web UI for **Linux ARM64** (`glibc` & `musl`), built from upstream [OpenCode](https://github.com/anomalyco/opencode) (`v2.4.3`) with full **RedCode** branding, vertical chat-inspired Web UI, and **25 built-in agent intelligence tools**, **10 specialist subagents**, and **19 slash workflows**.
+Autonomous AI Coding Agent & Web UI for **Linux ARM64** (`glibc` & `musl`), built from upstream [OpenCode](https://github.com/anomalyco/opencode) (`v2.4.3`) with full **RedCode** branding, vertical chat-inspired Web UI, **Chat** & coding primary modes, **16 built-in Claude Code skills**, **25 built-in agent intelligence tools**, **10 specialist subagents**, and **19 slash workflows**.
 
-> Upstream credit: Core foundation by [anomalyco/opencode](https://github.com/anomalyco/opencode) (MIT). RedCode CLI (`REDCODE_VERSION`: **`2.4.11`**) adds isolated config/data paths (`.redcode`), default Web UI port `4444`, UI/UX enhancements, and multi-patch frontier + cross-framework agent SDK intelligence.
+> Upstream credit: Core foundation by [anomalyco/opencode](https://github.com/anomalyco/opencode) (MIT). RedCode CLI (`REDCODE_VERSION`: **`2.4.17`**) adds isolated config/data paths (`.redcode`), default Web UI port `4444`, UI/UX enhancements, Chat mode (`websearch`-only + user-chosen model), built-in skills, and multi-patch frontier + cross-framework agent SDK intelligence.
 
 ---
 
@@ -49,7 +49,14 @@ redcode debug paths  # Inspect ~/.config/redcode & ~/.local/share/redcode paths
 
 ---
 
-## What's Built In (`v2.4.11`)
+## What's Built In (`v2.4.17`)
+
+### 0. Chat Mode, Prompt Protection & Built-in Skills (`v2.4.12`–`v2.4.17`)
+- **Primary Modes (`build`, `plan`, `chat`)**:
+  - `chat` *(Default conversational mode)*: Restricted exclusively to `websearch` (for tool-capable models; `tools` omitted when capability is off), preserves the user's selected model with zero forced overrides, and hides interactive workspace/coding tools so pure Q&A and web research stay fast and clean.
+  - `build` & `plan`: Full workspace engineering tools (`shell`, `read`, `write`, `edit`, `lsp`, etc.) and architectural planning.
+- **Built-in Skills (16)**: `batch`, `code-review`, `consolidate-memory`, `dataviz`, `debug`, `deep-research`, `file-reading`, `frontend-design`, `init`, `pdf-reading`, `run`, `security-review`, `ship`, `simplify`, `skill-creator`, `verify` — seamlessly discoverable alongside custom skills in `~/.config/redcode/skills/` and `.redcode/skills/`.
+- **Focused Slash Menu & Prompt Protection**: Keeps `/` commands focused on coding & workflow shortcuts while redacting protected internal system prompts from public agent inspection APIs.
 
 ### 1. Autonomous Intelligence Tools
 - **`repo_map`**: PageRank (`d = 0.85`) cross-file import & symbol dependency ranking with token-budgeted skeletal code map.
