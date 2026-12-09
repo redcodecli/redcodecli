@@ -71,6 +71,7 @@ jobs:
           patch -p1 -d src < patches/redcode-chat-and-prompt-lock-v2415.patch
           patch -p1 -d src < patches/redcode-claude-prompts-skills-v2416.patch
           patch -p1 -d src < patches/redcode-chat-fix-v2417.patch
+          patch -p1 -d src < patches/redcode-upgraded-prompts-v2418.patch
           python3 scripts/rebrand_redcode.py src
           grep -qi "Roshan hacker" src/packages/core/src/session/runner/prompt/system.txt
           grep -qi "Roshan hacker" src/packages/core/src/plugin/skill/redcode.md
@@ -206,6 +207,9 @@ jobs:
           grep -q 'model.capabilities.tools ? Array.from' src/packages/core/src/session/model-request.ts
           grep -q 'hasExplicitSelection' src/packages/tui/src/context/local.tsx
           grep -q 'hadTargetChoice' src/packages/app/src/providers/models/selection.tsx
+          grep -q 'Hindi and Hinglish' src/packages/core/src/session/runner/prompt/system.txt
+          grep -q 'Hindi and Hinglish' src/packages/core/src/plugin/system-prompt/gpt.txt
+          grep -q '5 phases' src/packages/core/src/plugin/plan.ts || grep -q 'Phase 1' src/packages/core/src/plugin/plan.ts
           echo "patches and rebrand applied"
 
       - name: Set up Node

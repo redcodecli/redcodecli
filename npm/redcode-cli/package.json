@@ -1,8 +1,8 @@
 {
   "name": "redcode-cli",
-  "version": "2.4.17",
-  "redcodeRelease": "2.4.17",
-  "description": "RedCode CLI v2.4.17 — Autonomous AI coding agent with Chat mode (websearch-only + preserved model), 16 built-in skills, LangGraph/ADK/OpenAI/Claude/OpenHands/MAF SDK capabilities & Web UI for Linux ARM64",
+  "version": "2.4.18",
+  "redcodeRelease": "2.4.18",
+  "description": "RedCode CLI v2.4.18 — Autonomous AI coding agent with Chat mode (websearch-only + preserved model), upgraded prompt suite, 16 built-in skills, LangGraph/ADK/OpenAI/Claude/OpenHands/MAF SDK capabilities & Web UI for Linux ARM64",
   "bin": {
     "redcode": "bin/redcode.js",
     "redcode-cli": "bin/redcode.js"

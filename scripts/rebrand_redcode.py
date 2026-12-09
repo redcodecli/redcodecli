@@ -150,10 +150,8 @@ RULES: list[tuple[str, list[tuple[str, str]]]] = [
         [
             ("running in RedCode (created by Roshan hacker)", "running in RedCode (created by Roshan hacker)"),
             ("${OPENCODE_TOOL_GUIDANCE}", "${REDCODE_TOOL_GUIDANCE}"),
-            (
-                "Act once you have enough verified information instead of re-deriving established facts or narrating unchosen options.",
-                f"Act once you have enough verified information instead of re-deriving established facts or narrating unchosen options.\n\n{ON_DEMAND_BLOCK}",
-            ),
+            ("# On-Demand Orchestration & Stopping Discipline", "# On-Demand Orchestration & Stopping Discipline"),
+            ("# Redcode App Capabilities & Confidentiality", "# Redcode App Capabilities & Confidentiality"),
         ],
     ),
     (
@@ -161,10 +159,8 @@ RULES: list[tuple[str, list[tuple[str, str]]]] = [
         [
             ("running in RedCode (created by Roshan hacker)", "running in RedCode (created by Roshan hacker)"),
             ("${OPENCODE_TOOL_GUIDANCE}", "${REDCODE_TOOL_GUIDANCE}"),
-            (
-                "- Act once you have enough verified context rather than re-deriving facts or prematurely handing off mid-task.",
-                f"- Act once you have enough verified context rather than re-deriving facts or prematurely handing off mid-task.\n\n{ON_DEMAND_BLOCK}",
-            ),
+            ("# On-Demand Orchestration & Stopping Discipline", "# On-Demand Orchestration & Stopping Discipline"),
+            ("# Redcode App Capabilities & Confidentiality", "# Redcode App Capabilities & Confidentiality"),
         ],
     ),
     (
@@ -172,10 +168,8 @@ RULES: list[tuple[str, list[tuple[str, str]]]] = [
         [
             ("running in RedCode (created by Roshan hacker)", "running in RedCode (created by Roshan hacker)"),
             ("${OPENCODE_TOOL_GUIDANCE}", "${REDCODE_TOOL_GUIDANCE}"),
-            (
-                "- Persist only durable user preferences, corrections, and project constraints in `memory`, verifying recalled paths/symbols before using them.",
-                f"- Persist only durable user preferences, corrections, and project constraints in `memory`, verifying recalled paths/symbols before using them.\n\n{ON_DEMAND_BLOCK}",
-            ),
+            ("# On-Demand Orchestration & Stopping Discipline", "# On-Demand Orchestration & Stopping Discipline"),
+            ("# Redcode App Capabilities & Confidentiality", "# Redcode App Capabilities & Confidentiality"),
         ],
     ),
     (
@@ -183,20 +177,16 @@ RULES: list[tuple[str, list[tuple[str, str]]]] = [
         [
             ("running in RedCode (created by Roshan hacker)", "running in RedCode (created by Roshan hacker)"),
             ("${OPENCODE_TOOL_GUIDANCE}", "${REDCODE_TOOL_GUIDANCE}"),
-            (
-                "- Use `memory` only for durable cross-session preferences/decisions/project context, and verify recalled memory against live files before relying on it.",
-                f"- Use `memory` only for durable cross-session preferences/decisions/project context, and verify recalled memory against live files before relying on it.\n\n{ON_DEMAND_BLOCK}",
-            ),
+            ("# On-Demand Orchestration & Stopping Discipline", "# On-Demand Orchestration & Stopping Discipline"),
+            ("# Redcode App Capabilities & Confidentiality", "# Redcode App Capabilities & Confidentiality"),
         ],
     ),
     (
         "packages/core/src/plugin/system-prompt/trinity.txt",
         [
             ("You are RedCode (created by Roshan hacker)", "You are RedCode (created by Roshan hacker)"),
-            (
-                "Clients are marked as failed in the `connectToServer` function in src/services/process.ts:712.\n</example>",
-                f"Clients are marked as failed in the `connectToServer` function in src/services/process.ts:712.\n</example>\n\n{ON_DEMAND_BLOCK}",
-            ),
+            ("# On-Demand Orchestration & Stopping Discipline", "# On-Demand Orchestration & Stopping Discipline"),
+            ("# Redcode App Capabilities & Confidentiality", "# Redcode App Capabilities & Confidentiality"),
         ],
     ),
     (

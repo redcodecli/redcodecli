@@ -4,10 +4,10 @@
 
 ## Current Release State
 - **Upstream OpenCode Tag (`VERSION`)**: `2.4.3` (`anomalyco/opencode`)
-- **Current RedCode Release Version (`REDCODE_VERSION`)**: `2.4.17`
-- **Frontier Suite Commit**: `c5851cc` upstream + 16 patches (`redcode-chat-fix-v2417.patch` at `v2.4.17`)
+- **Current RedCode Release Version (`REDCODE_VERSION`)**: `2.4.18`
+- **Frontier Suite Commit**: `c5851cc` upstream + 17 patches (`redcode-upgraded-prompts-v2418.patch` at `v2.4.18`)
 - **GitHub Repo**: `https://github.com/redcodecli/redcodecli` (`main`)
-- **npm Package**: `redcode-cli` (`2.4.17` wrapper prepared in `npm/redcode-cli/`, `2.4.11` live on registry until published with `NPM_TOKEN` — `npm i -g redcode-cli --foreground-scripts`)
+- **npm Package**: `redcode-cli` (`2.4.18` wrapper prepared in `npm/redcode-cli/`, `2.4.11` live on registry until published with `NPM_TOKEN` — `npm i -g redcode-cli --foreground-scripts`)
 - **Runner / Updater Script**: `/sdcard/redcode.sh` (tracks `releases/latest/download` into `/sdcard/Redcode/latest` and runs from `$HOME/.redcode-run/redcode`)
 - **Latest Documentation Repo**: `redcodecli/redcode-docs`
 
@@ -95,6 +95,9 @@
 ### 13. Chat Mode `websearch`-Only Restriction & Model Preservation (`patches/redcode-chat-fix-v2417.patch`)
 - Restricts `Chat` primary agent strictly to `websearch` (zero workspace/shell/code tools) for tool-capable models while omitting `tools` cleanly when `capabilities.tools === false`.
 - Fixes TUI/Web model selection so user-selected models are never overridden by Chat mode or stale fallbacks (`tool/model-policy.ts`, `session/model-request.ts`, `packages/tui/src/context/local.tsx`, `packages/app/src/providers/models/selection.tsx`).
+
+### 14. Upgraded Prompt Suite (`patches/redcode-upgraded-prompts-v2418.patch`)
+- Applies all 60 upgraded prompt-text-only files from `/sdcard/RedCode-ALL-upgraded/Redcode-upgraded_v2.4.17/` cleanly into `packages/core/src/` & `packages/app/src/voice/spec.ts` (core system prompts, 5-phase `plan.ts`, 14 agents, 36 tool descriptions, MCP boundary instructions, compaction, goals/judge, max-steps, commands, voice spec, Hindi/Hinglish instructions) with `scripts/rebrand_redcode.py` synced.
 
 ---
 

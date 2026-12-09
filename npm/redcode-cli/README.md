@@ -1,6 +1,6 @@
 # redcode-cli
 
-Official npm installer & launcher for **RedCode CLI `v2.4.17`** (`redcode-cli@2.4.17`, Linux ARM64 — `glibc` & `musl`).
+Official npm installer & launcher for **RedCode CLI `v2.4.18`** (`redcode-cli@2.4.18`, Linux ARM64 — `glibc` & `musl`).
 
 ## Install Globally
 
@@ -24,7 +24,8 @@ redcode run "hello"  # One-shot autonomous run
 redcode --version    # Verify version
 ```
 
-## What's New in `v2.4.17`
+## What's New in `v2.4.18`
+- **Upgraded System, Agent & Tool Prompt Suite**: Enhanced engineering discipline, 5-phase planning, 36 tool safety/verification rules, MCP trust guardrails, and Hindi/Hinglish support.
 - **Primary `Chat` Mode (`websearch`-only)**: Conversational mode restricts tools exclusively to `websearch` (for tool-capable models; omits `tools` otherwise) while preserving the exact model chosen by the user.
 - **16 Built-in Claude Code Skills**: `batch`, `code-review`, `consolidate-memory`, `dataviz`, `debug`, `deep-research`, `file-reading`, `frontend-design`, `init`, `pdf-reading`, `run`, `security-review`, `ship`, `simplify`, `skill-creator`, `verify`.
 - **Prompt Protection & Focused `/` Menu**: Redacts internal prompts from agent inspection APIs and keeps `/` focused on coding workflows.
